@@ -868,6 +868,7 @@
         blockFound: "Valid Block #%d mined! Reward: +%s BIT",
         txConfirmed: "Tx mined in Block #%d! Auto Fee: %s BIT",
         miningStopped: "Mining stopped immediately.",
+        miningBlockedOffline: "Offline / Node disconnected! Connect to an online Node URL to mine.",
         nodeSyncedManualStart: "Consensus node switched! Blocks & balance preserved.",
         modalSettingsTitle: "Node & Mining Settings",
         setNodeUrlLbl: "Consensus Node URL",
@@ -970,6 +971,7 @@
         blockFound: "Blok Valid #%d ditambang! Reward: +%s BIT",
         txConfirmed: "Tx masuk Blok #%d! Fee Otomatis: %s BIT",
         miningStopped: "Penambangan dihentikan seketika.",
+        miningBlockedOffline: "Offline / Node terputus! Hubungkan ke URL Node online untuk menambang.",
         nodeSyncedManualStart: "Node konsensus berganti! Saldo & blok tetap.",
         modalSettingsTitle: "Pengaturan Node & Mining",
         setNodeUrlLbl: "URL Node Konsensus",
@@ -1799,6 +1801,35 @@
       return getActiveNodeUrl();
     }
 
+    function isOnlineAndNodeConnected() {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return false;
+      }
+      const url = getNormalizedNodeUrl();
+      if (!url || !/^https?:\/\//i.test(url)) {
+        return false;
+      }
+      return Boolean(remoteNodeStats && remoteNodeStats.connected);
+    }
+
+    async function ensureOnlineNodeBeforeMining() {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        remoteNodeStats.connected = false;
+        return false;
+      }
+      const url = getNormalizedNodeUrl();
+      if (!url || !/^https?:\/\//i.test(url)) {
+        remoteNodeStats.connected = false;
+        return false;
+      }
+      if (remoteNodeStats.connected) {
+        return true;
+      }
+      // Verify live connection to the configured Node URL before allowing mining
+      const ok = await syncWithRemoteNode(false);
+      return Boolean(ok && remoteNodeStats.connected);
+    }
+
     function rememberCandidateNodeUrl(urlStr) {
       const clean = String(urlStr || "").trim().replace(/\/+$/, "");
       if (!/^https?:\/\//i.test(clean)) return;
@@ -1905,12 +1936,33 @@
     }
 
     async function syncWithRemoteNode(notifyManualStartWarning = false) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        remoteNodeStats.connected = false;
+        if (state.isAutoMining || state.isBusyMining) {
+          stopContinuousMining(false);
+          setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        }
+        renderDashboard();
+        return false;
+      }
       const baseUrl = getNormalizedNodeUrl();
-      if (!baseUrl) return false;
+      if (!baseUrl) {
+        remoteNodeStats.connected = false;
+        if (state.isAutoMining || state.isBusyMining) {
+          stopContinuousMining(false);
+        }
+        renderDashboard();
+        return false;
+      }
       try {
         const data = await fetchNodeChainData(baseUrl);
         if (!data) {
           remoteNodeStats.connected = false;
+          if (state.isAutoMining || state.isBusyMining) {
+            stopContinuousMining(false);
+            setToast(STRINGS[state.lang].miningBlockedOffline, true);
+          }
+          renderDashboard();
           return false;
         }
         const prevNodeUrl = state.nodeUrl;
@@ -1920,6 +1972,7 @@
         try { localStorage.setItem("bitcent_node_url", baseUrl); } catch (_) {}
         rememberCandidateNodeUrl(baseUrl);
 
+        // Jangan pernah memulai penambangan secara otomatis saat node terhubung
         if (!state.isBusyMining) {
           state.isAutoMining = false;
         }
@@ -1931,7 +1984,7 @@
           remoteNodeStats.nextDifficulty = data.nextDifficulty;
         }
 
-        // Jika node baru masih di awal (genesis / kosong), kirim blok & saldo lokal ke node baru
+        // Pertahankan blok & saldo lokal yang sudah ditambang saat pergantian node
         const remoteChain = Array.isArray(data.chain)
           ? data.chain
           : (Array.isArray(data.blocks) ? data.blocks : null);
@@ -1968,7 +2021,7 @@
         const nodeSwitched = prevNodeUrl !== baseUrl;
         const warnMsg = STRINGS[state.lang].nodeSyncedManualStart;
         if (wasOffline || notifyManualStartWarning || nodeSwitched) {
-          pushPowLog(`Consensus node set to ${baseUrl}`);
+          pushPowLog(`Consensus node connected: ${baseUrl}`);
           pushPowLog(warnMsg);
           setToast(warnMsg, false);
         }
@@ -1980,6 +2033,11 @@
         return true;
       } catch (_) {
         remoteNodeStats.connected = false;
+        if (state.isAutoMining || state.isBusyMining) {
+          stopContinuousMining(false);
+          setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        }
+        renderDashboard();
         return false;
       }
     }
@@ -2478,9 +2536,7 @@
           };
         }
       }
-      const chainToSave = compact
-        ? (Array.isArray(state.chain) ? state.chain.slice(-50) : [])
-        : (Array.isArray(state.chain) ? state.chain.slice() : []);
+      const chainToSave = Array.isArray(state.chain) ? state.chain.slice() : [];
 
       return JSON.stringify({
         version: 5,
@@ -2911,19 +2967,31 @@
       const dot = document.getElementById("dotCoinStatus");
       const cap = document.getElementById("txtCoinCaption");
       const orbit = document.getElementById("orbitRingSvg");
+      const coinBtn = document.getElementById("btnBigCoin");
+      const coinPillBtn = document.getElementById("btnCoinPillCaption");
+      const mineOneBtn = document.getElementById("btnMineOneBlock");
+      const canMine = isOnlineAndNodeConnected();
 
-      if (activeMining) {
+      if (activeMining && canMine) {
         if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
         if (cap) cap.textContent = t.coinActive;
         if (orbit) orbit.classList.add("mining-active");
+      } else if (!canMine) {
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-rose-500";
+        if (cap) cap.textContent = state.lang === "id" ? "Offline / Node belum terhubung" : "Offline / Node disconnected";
+        if (orbit) orbit.classList.remove("mining-active");
       } else {
-        if (dot) dot.className = "w-2 h-2 rounded-full bg-slate-400";
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400";
         if (cap) cap.textContent = t.coinIdle;
         if (orbit) orbit.classList.remove("mining-active");
       }
 
+      if (coinBtn) coinBtn.disabled = !canMine && !activeMining;
+      if (coinPillBtn) coinPillBtn.disabled = !canMine && !activeMining;
+      if (mineOneBtn) mineOneBtn.disabled = !canMine && !activeMining;
+
       const sendBtn = document.getElementById("btnNavSend");
-      if (sendBtn) sendBtn.disabled = state.isBusyMining;
+      if (sendBtn) sendBtn.disabled = state.isBusyMining || !canMine;
     }
 
     async function ensureWalletOrPrompt() {
@@ -2965,6 +3033,10 @@
 
     function mineConsensusBlockWithWorker(txObject = null, continuous = false) {
       return new Promise(async (resolve, reject) => {
+        if (!isOnlineAndNodeConnected()) {
+          reject(new Error(STRINGS[state.lang].miningBlockedOffline));
+          return;
+        }
         if (!(await ensureWalletOrPrompt())) {
           reject(new Error("WALLET_REQUIRED"));
           return;
@@ -3160,7 +3232,11 @@
         clearTimeout(autoMineTimer);
         autoMineTimer = null;
       }
-      if (!state.isAutoMining || state.abortFlag) {
+      if (!state.isAutoMining || state.abortFlag || !isOnlineAndNodeConnected()) {
+        if (!isOnlineAndNodeConnected()) {
+          stopContinuousMining(false);
+          setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        }
         state.isBusyMining = false;
         renderDashboard();
         return;
@@ -3195,6 +3271,12 @@
         stopContinuousMining(true);
         return;
       }
+      const onlineOk = await ensureOnlineNodeBeforeMining();
+      if (!onlineOk) {
+        setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        renderDashboard();
+        return;
+      }
       if (!(await ensureWalletOrPrompt())) return;
       state.abortFlag = false;
       state.isAutoMining = true;
@@ -3217,6 +3299,12 @@
     async function mineSingleBlockAction() {
       if (state.isAutoMining || state.isBusyMining) {
         stopContinuousMining(true);
+        return;
+      }
+      const onlineOk = await ensureOnlineNodeBeforeMining();
+      if (!onlineOk) {
+        setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        renderDashboard();
         return;
       }
       if (!(await ensureWalletOrPrompt())) return;
@@ -3932,6 +4020,24 @@
       renderDashboard();
       renderMiniLogBox();
       openWalletModal("welcome");
+
+      window.addEventListener("offline", () => {
+        remoteNodeStats.connected = false;
+        if (state.isAutoMining || state.isBusyMining) {
+          stopContinuousMining(false);
+          setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        }
+        renderDashboard();
+      });
+
+      window.addEventListener("online", () => {
+        // Cek koneksi node secara pasif saat kembali online, JANGAN auto-start mining
+        syncWithRemoteNode(false);
+      });
+
+      window.addEventListener("beforeunload", () => {
+        saveToStorage();
+      });
 
       window.addEventListener("resize", () => {
         if (state.modalMode === "history") {
