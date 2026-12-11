@@ -1,0 +1,22 @@
+{
+  "coin": "Bit",
+  "symbol": "BIT",
+  "maxSupply": 2100000,
+  "halvingInterval": 2100,
+  "initialReward": 50,
+  "difficulty": 3,
+  "chain": [
+    {
+      "index": 0,
+      "timestamp": 1765468800000,
+      "transactions": [],
+      "nonce": 0,
+      "hash": "000bit0000000000000000000000000000000000000000000000000000000000",
+      "previousHash": "0",
+      "miner": "GENESIS",
+      "reward": 0
+    }
+  ],
+  "pendingTransactions": [],
+  "balances": {}
+}
