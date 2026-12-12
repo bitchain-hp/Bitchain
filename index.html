@@ -688,6 +688,9 @@
               <button id="btnSetOpenWallet" type="button" onclick="openWalletModal('welcome')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-sky-300">
                 Create / Switch Wallet
               </button>
+              <button id="btnSetResetGenesis" type="button" onclick="resetChainAndBalanceToZero()" class="col-span-2 px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-[10px] font-extrabold text-rose-200">
+                Reset Chain & Balance (#0)
+              </button>
               <button id="btnSetVerifyChain" type="button" onclick="runManualLedgerAudit()" class="col-span-2 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-violet-300">
                 Verify Chain & Ledger
               </button>
@@ -707,7 +710,7 @@
 
   <script>
     const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
-    const GENESIS_EPOCH_KEY = "bit_genesis_reset_v2_done";
+    const GENESIS_EPOCH_KEY = "bit_genesis_reset_v3_done";
     const DEFAULT_CANDIDATE_NODES = [];
 
     const INITIAL_NODE_API_URL = (() => {
@@ -740,14 +743,18 @@
     const MAX_TARGET_256 = (1n << 256n) - 1n;
     const ADDRESS_PREFIX = "bs:";
     const LEGACY_ADDRESS_PREFIXES = ["bs:"];
-    const STORAGE_KEY = "bit_p2p_node_v2_state";
-    const ENC_STORAGE_KEY = "bit_p2p_node_v2_enc";
-    const ENC_SALT_KEY = "bit_p2p_node_v2_salt";
-    const IDB_DB_NAME = "BitDecentralizedNodeIDB_V2";
+    const STORAGE_KEY = "bit_p2p_node_v3_state";
+    const ENC_STORAGE_KEY = "bit_p2p_node_v3_enc";
+    const ENC_SALT_KEY = "bit_p2p_node_v3_salt";
+    const IDB_DB_NAME = "BitDecentralizedNodeIDB_V3";
     const IDB_STORE_NAME = "full_node_store";
-    const IDB_RECORD_KEY = "chain_snapshot_v2";
-    const BROADCAST_CHANNEL_NAME = "bit_p2p_mesh_v2";
+    const IDB_RECORD_KEY = "chain_snapshot_v3";
+    const BROADCAST_CHANNEL_NAME = "bit_p2p_mesh_v3";
     const LEGACY_STORAGE_KEYS = [
+      "bit_p2p_node_v2_state",
+      "bit_p2p_node_v2_enc",
+      "bit_p2p_node_v2_salt",
+      "bit_genesis_reset_v2_done",
       "bit_coin_v1_state",
       "bit_coin_v1_enc",
       "bit_coin_v1_salt",
@@ -884,12 +891,14 @@
         setExportJsonBtn: "Export Backup JSON",
         setImportJsonBtn: "Import Backup JSON",
         setOpenWalletBtn: "Create / Switch Wallet",
+        setResetGenesisBtn: "Reset Chain & Balance (#0)",
         setVerifyChainBtn: "Verify Chain & Ledger",
         setNodeConnected: "P2P Active",
         setNodeOffline: "P2P Mesh",
         setNodeSaved: "Peer URL saved. P2P mesh active.",
         setMempoolCleared: "Pending mempool cleared.",
         setPrefsSaved: "Mining preferences saved.",
+        setGenesisResetOk: "Reset complete: Genesis #0 & 0.00000000 BIT.",
         setAuditOk: "Ledger & chain verified OK (%d blocks)."
       },
       id: {
@@ -987,12 +996,14 @@
         setExportJsonBtn: "Ekspor Cadangan JSON",
         setImportJsonBtn: "Impor Cadangan JSON",
         setOpenWalletBtn: "Buat / Ganti Dompet",
+        setResetGenesisBtn: "Reset Chain & Balance (#0)",
         setVerifyChainBtn: "Verifikasi Rantai & Saldo",
         setNodeConnected: "P2P Aktif",
         setNodeOffline: "Mesh P2P",
         setNodeSaved: "URL peer disimpan. Mesh P2P aktif.",
         setMempoolCleared: "Antrean mempool dibersihkan.",
         setPrefsSaved: "Konfigurasi mining disimpan.",
+        setGenesisResetOk: "Reset berhasil: Genesis #0 & saldo 0.00000000 BIT.",
         setAuditOk: "Rantai & saldo valid (%d blok)."
       }
     };
@@ -1115,7 +1126,7 @@
 
     async function deriveAesKeyForStorage() {
       const saltHex = getOrCreateStorageSaltHex();
-      const material = `${window.location.origin || "local"}|BIT_P2P_VAULT_V2|${saltHex}`;
+      const material = `${window.location.origin || "local"}|BIT_P2P_VAULT_V3|${saltHex}`;
       const baseKey = await crypto.subtle.importKey(
         "raw",
         encoder.encode(material),
@@ -2602,7 +2613,7 @@
       const chainToSave = Array.isArray(state.chain) ? state.chain.slice() : [];
 
       return JSON.stringify({
-        version: 2,
+        version: 3,
         lang: state.lang,
         nodeUrl: getActiveNodeUrl(),
         wallet: state.wallet,
@@ -2687,10 +2698,63 @@
       try {
         localStorage.removeItem("bit_coin_v1_state");
         localStorage.removeItem("bit_coin_v1_enc");
+        if (typeof indexedDB !== "undefined" && typeof indexedDB.deleteDatabase === "function") {
+          indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V2");
+        }
       } catch (_) {}
       await writeToIndexedDb(null);
       try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
       return true;
+    }
+
+    async function resetChainAndBalanceToZero() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      stopContinuousMining(false, true);
+      const genesis = await makeGenesisBlock();
+
+      state.chain = [genesis];
+      state.mempool = [];
+      state.hashrate = 0;
+      state.peakHashrate = 0;
+      lastLiveHashrate = 0;
+      state.hashrateCurve = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      state.powLogs = [];
+      state.uptimeSeconds = 0;
+
+      if (state.walletsVault && typeof state.walletsVault === "object") {
+        for (const v of Object.values(state.walletsVault)) {
+          if (!v) continue;
+          v.hashrate = 0;
+          v.peakHashrate = 0;
+          v.hashrateCurve = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+          v.powLogs = [];
+          v.uptimeSeconds = 0;
+          v.isAutoMining = false;
+          v.isBusyMining = false;
+        }
+      }
+
+      for (const k of LEGACY_STORAGE_KEYS) {
+        try { localStorage.removeItem(k); } catch (_) {}
+      }
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(ENC_STORAGE_KEY);
+        localStorage.setItem(GENESIS_EPOCH_KEY, "1");
+        if (typeof indexedDB !== "undefined" && typeof indexedDB.deleteDatabase === "function") {
+          indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V2");
+        }
+      } catch (_) {}
+
+      await writeToIndexedDb(null);
+      await saveToStorage();
+      broadcastSyncMessage("chain_synced", { chain: state.chain, resetToGenesis: true });
+
+      setTextSafe("btnSetClearMempool", `${t.setClearMempoolBtn} (0)`);
+      setSettingsFeedback(t.setGenesisResetOk, false);
+      setToast(t.setGenesisResetOk, false);
+      renderDashboard();
+      renderMiniLogBox();
     }
 
     function normalizeImportedPayload(parsed) {
@@ -2846,7 +2910,7 @@
       try {
         syncActiveWalletTelemetry(false);
         const backupObj = {
-          protocol: "Bit-P2P-V2",
+          protocol: "Bit-P2P-V3",
           symbol: "BIT",
           exportedAt: new Date().toISOString(),
           lang: state.lang,
@@ -3678,6 +3742,7 @@
       setTextSafe("btnSetExportJson", t.setExportJsonBtn);
       setTextSafe("btnSetImportJson", t.setImportJsonBtn);
       setTextSafe("btnSetOpenWallet", t.setOpenWalletBtn);
+      setTextSafe("btnSetResetGenesis", t.setResetGenesisBtn);
       setTextSafe("btnSetVerifyChain", t.setVerifyChainBtn);
       setTextSafe("btnCloseSettings", t.doneBtn);
 
@@ -4013,6 +4078,17 @@
         } else if (msg.type === "chain_synced" && msg.payload && Array.isArray(msg.payload.chain)) {
           if (msg.payload.nodeUrl) rememberCandidateNodeUrl(msg.payload.nodeUrl);
           const incomingChain = msg.payload.chain;
+          if (msg.payload.resetToGenesis && incomingChain.length === 1) {
+            const check = await verifyChainIntegrityStrict(incomingChain);
+            if (check.valid) {
+              state.chain = incomingChain;
+              state.mempool = [];
+              await saveToStorage();
+              renderDashboard();
+              renderMiniLogBox();
+            }
+            return;
+          }
           if (incomingChain.length > state.chain.length) {
             const check = await verifyChainIntegrityStrict(incomingChain);
             if (check.valid) {
