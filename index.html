@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Bit (BIT) Miner • Consensus Node</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Decentralized P2P Internet Mesh Relay (Gun.js) for Cross-Platform Sync -->
-  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap');
 
@@ -176,7 +174,7 @@
         <button id="btnTopSettings" type="button" onclick="openSettingsModal()" aria-label="App & Node Settings" class="w-8 h-8 rounded-full panel-dark hover:border-violet-400/50 flex items-center justify-center text-slate-300 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
       </div>
@@ -187,7 +185,7 @@
       <div class="w-full panel-dark rounded-2xl px-3.5 py-2 mb-1.5 flex items-center justify-between gap-2 shrink-0">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span id="dotGlobalMeshStatus" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
             <span id="txtValidationLabel" class="text-[10px] font-semibold text-amber-300 truncate">P2P Full Node & Consensus Active</span>
           </div>
           <div class="flex items-baseline gap-1.5 mt-0.5">
@@ -622,7 +620,7 @@
               </span>
             </div>
             <div class="flex items-center gap-1.5">
-              <input id="inpSetNodeUrl" type="url" placeholder="http://127.0.0.1:3000" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-sky-200" />
+              <input id="inpSetNodeUrl" type="url" placeholder="https://your-peer-node.example" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-sky-200" />
               <button id="btnSaveNodeUrl" type="button" onclick="saveNodeUrlFromSettings()" class="px-2.5 py-2 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-[10px] font-extrabold text-amber-300 shrink-0">
                 Save
               </button>
@@ -711,12 +709,6 @@
     const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
     const GENESIS_EPOCH_KEY = "bit_genesis_reset_v2_done";
     const DEFAULT_CANDIDATE_NODES = [];
-    const GLOBAL_P2P_GUN_PEERS = [
-      "https://gun-manhattan.herokuapp.com/gun",
-      "https://peer.wallie.io/gun",
-      "https://relay.peer.ooo/gun"
-    ];
-    const GLOBAL_MESH_TOPIC = "BIT_P2P_MAINNET_V2_CONSENSUS_LEDGER";
 
     const INITIAL_NODE_API_URL = (() => {
       try {
@@ -799,7 +791,7 @@
     const STRINGS = {
       en: {
         appTitle: "Bit Miner",
-        validationActive: "P2P Internet Mesh & Consensus Active",
+        validationActive: "P2P Full Node & Consensus Active",
         readyTag: "P2P PoW",
         miningTag: "Mining",
         coinIdle: "Tap coin to start P2P mining",
@@ -876,8 +868,8 @@
         txConfirmed: "Tx mined in Block #%d! Auto Fee: %s BIT",
         miningStopped: "Mining stopped. Stays stopped until restarted.",
         miningBlockedOffline: "Browser is offline (navigator.onLine = false).",
-        nodeSyncedAutoStart: "Global P2P mesh active & mining started.",
-        nodeSyncedManualStart: "Global P2P peers & ledger synchronized!",
+        nodeSyncedAutoStart: "P2P full node active & mining started.",
+        nodeSyncedManualStart: "P2P peers & ledger synchronized!",
         modalSettingsTitle: "P2P Node & Mining Settings",
         setNodeUrlLbl: "Optional Peer Relay URL",
         setSaveBtn: "Save",
@@ -902,7 +894,7 @@
       },
       id: {
         appTitle: "Bit Miner",
-        validationActive: "Mesh Internet P2P & Konsensus Aktif",
+        validationActive: "Full Node P2P & Konsensus Aktif",
         readyTag: "P2P PoW",
         miningTag: "Menambang",
         coinIdle: "Ketuk koin untuk mulai mining P2P",
@@ -979,8 +971,8 @@
         txConfirmed: "Tx masuk Blok #%d! Fee Otomatis: %s BIT",
         miningStopped: "Penambangan dihentikan. Tetap berhenti meski aktif di jaringan P2P hingga dijalankan ulang.",
         miningBlockedOffline: "Perangkat sedang offline (navigator.onLine = false).",
-        nodeSyncedAutoStart: "Mesh internet P2P aktif! Penambangan berjalan.",
-        nodeSyncedManualStart: "Peer P2P global & ledger tersinkronisasi!",
+        nodeSyncedAutoStart: "Full node P2P aktif! Penambangan berjalan.",
+        nodeSyncedManualStart: "Peer P2P & ledger tersinkronisasi!",
         modalSettingsTitle: "Pengaturan Node P2P & Mining",
         setNodeUrlLbl: "URL Peer Relay Opsional",
         setSaveBtn: "Simpan",
@@ -1558,7 +1550,7 @@
       if (peerActiveMiners && typeof peerActiveMiners === "object") {
         const nowSec = Math.floor(Date.now() / 1000);
         for (const [peerKey, peerInfo] of Object.entries(peerActiveMiners)) {
-          if (peerInfo && peerInfo.active && (nowSec - Number(peerInfo.ts || 0)) <= 20) {
+          if (peerInfo && peerInfo.active && (nowSec - Number(peerInfo.ts || 0)) <= 12) {
             miners.add(String(peerKey).trim().toLowerCase());
           }
         }
@@ -1839,7 +1831,7 @@
     const instanceSessionId = `peer_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     const peerActiveMiners = {};
     const discoveredPeerUrls = new Set();
-    let remoteNodeStats = { activeMiners: 1, nextDifficulty: BASE_DIFFICULTY, connected: true, globalPeers: 0 };
+    let remoteNodeStats = { activeMiners: 1, nextDifficulty: BASE_DIFFICULTY, connected: true };
     let syncChannel = null;
     try {
       if (typeof BroadcastChannel !== "undefined") {
@@ -1848,207 +1840,6 @@
     } catch (_) {
       syncChannel = null;
     }
-
-    // =========================================================================
-    // GLOBAL DECENTRALIZED P2P INTERNET MESH (GunDB + HTTP Node Hybrid)
-    // =========================================================================
-    let gunInstance = null;
-    let gunChainRoot = null;
-    let gunBlocksNode = null;
-    let gunMempoolNode = null;
-    let gunHeartbeatsNode = null;
-    let gunCheckpointsNode = null;
-    const seenGlobalEventIds = new Set();
-
-    function initGlobalInternetMesh() {
-      if (gunInstance || typeof Gun === "undefined") return;
-      try {
-        gunInstance = Gun({
-          peers: GLOBAL_P2P_GUN_PEERS,
-          localStorage: false,
-          radisk: false
-        });
-        gunChainRoot = gunInstance.get(GLOBAL_MESH_TOPIC);
-        gunBlocksNode = gunChainRoot.get("blocks_by_index");
-        gunMempoolNode = gunChainRoot.get("mempool_txs");
-        gunHeartbeatsNode = gunChainRoot.get("active_miners");
-        gunCheckpointsNode = gunChainRoot.get("chain_checkpoints");
-
-        // Listen for incoming blocks from any device across the internet
-        gunBlocksNode.map().on(async (rawStr, key) => {
-          if (!rawStr || typeof rawStr !== "string") return;
-          if (seenGlobalEventIds.has("blk:" + key + ":" + rawStr.length)) return;
-          seenGlobalEventIds.add("blk:" + key + ":" + rawStr.length);
-          try {
-            const blk = JSON.parse(rawStr);
-            if (!blk || typeof blk.index !== "number" || blk.index < 1) return;
-            await handleIncomingGlobalBlock(blk);
-          } catch (_) {}
-        });
-
-        // Listen for full chain checkpoints from peers with longer chains
-        gunCheckpointsNode.map().on(async (rawStr, key) => {
-          if (!rawStr || typeof rawStr !== "string") return;
-          if (seenGlobalEventIds.has("chk:" + key)) return;
-          seenGlobalEventIds.add("chk:" + key);
-          try {
-            const packet = JSON.parse(rawStr);
-            if (packet && Array.isArray(packet.chain) && packet.chain.length > state.chain.length) {
-              const check = await verifyChainIntegrityStrict(packet.chain);
-              if (check.valid) {
-                state.chain = packet.chain;
-                pruneMempoolAgainstChain();
-                await saveToStorage();
-                pushPowLog(`Synced global internet ledger up to Block #${state.chain.length - 1}.`);
-                renderDashboard();
-              }
-            }
-          } catch (_) {}
-        });
-
-        // Listen for transactions broadcast from any device
-        gunMempoolNode.map().on(async (rawStr, txKey) => {
-          if (!rawStr || typeof rawStr !== "string") return;
-          if (seenGlobalEventIds.has("tx:" + txKey)) return;
-          seenGlobalEventIds.add("tx:" + txKey);
-          try {
-            const tx = JSON.parse(rawStr);
-            if (tx && tx.txId) {
-              await enqueueVerifiedTransaction(tx, false);
-              renderDashboard();
-            }
-          } catch (_) {}
-        });
-
-        // Listen for active miners heartbeat across internet devices
-        gunHeartbeatsNode.map().on((rawStr, addrKey) => {
-          if (!rawStr || typeof rawStr !== "string") return;
-          try {
-            const hb = JSON.parse(rawStr);
-            const cleanAddr = String(hb.address || addrKey || "").trim().toLowerCase();
-            if (cleanAddr) {
-              peerActiveMiners[cleanAddr] = {
-                active: Boolean(hb.active),
-                ts: Number(hb.ts || Math.floor(Date.now() / 1000))
-              };
-              if (typeof hb.height === "number" && hb.height > (state.chain.length - 1)) {
-                requestMissingGlobalBlocks(state.chain.length, hb.height);
-              }
-            }
-          } catch (_) {}
-        });
-      } catch (_) {}
-    }
-
-    async function handleIncomingGlobalBlock(blk) {
-      if (!blk || typeof blk.index !== "number") return;
-      // Direct next block
-      if (blk.index === state.chain.length) {
-        const trial = state.chain.concat([blk]);
-        const check = await verifyChainIntegrityStrict(trial);
-        if (check.valid) {
-          state.chain = trial;
-          pruneMempoolAgainstChain();
-          await saveToStorage();
-          pushPowLog(`Synced Block #${blk.index} from global P2P internet.`);
-          renderDashboard();
-        }
-        return;
-      }
-      // Fork resolution / longer chain check
-      if (blk.index > state.chain.length) {
-        requestMissingGlobalBlocks(state.chain.length, blk.index);
-      }
-    }
-
-    function requestMissingGlobalBlocks(fromIdx, toIdx) {
-      if (!gunBlocksNode) return;
-      const limit = Math.min(toIdx, fromIdx + 120);
-      for (let idx = fromIdx; idx <= limit; idx++) {
-        gunBlocksNode.get(`block_${idx}`).once(async (rawStr) => {
-          if (!rawStr || typeof rawStr !== "string") return;
-          try {
-            const blk = JSON.parse(rawStr);
-            if (blk && blk.index === state.chain.length) {
-              const trial = state.chain.concat([blk]);
-              const check = await verifyChainIntegrityStrict(trial);
-              if (check.valid) {
-                state.chain = trial;
-                pruneMempoolAgainstChain();
-                await saveToStorage();
-                pushPowLog(`Replayed Block #${blk.index} from global P2P mesh.`);
-                renderDashboard();
-              }
-            }
-          } catch (_) {}
-        });
-      }
-    }
-
-    function publishBlockToGlobalMesh(blk) {
-      if (!blk || typeof blk.index !== "number" || blk.index < 1) return;
-      initGlobalInternetMesh();
-      if (!gunBlocksNode) return;
-      try {
-        const serialized = JSON.stringify(blk);
-        gunBlocksNode.get(`block_${blk.index}`).put(serialized);
-        // Publish compact checkpoint every 5 blocks or for small chains so fresh devices sync instantaneously
-        if (gunCheckpointsNode && (state.chain.length <= 50 || blk.index % 5 === 0)) {
-          const chkKey = `height_${state.chain.length - 1}_${blk.hash.slice(0, 12)}`;
-          gunCheckpointsNode.get(chkKey).put(JSON.stringify({
-            height: state.chain.length - 1,
-            tipHash: blk.hash,
-            chain: state.chain
-          }));
-        }
-      } catch (_) {}
-    }
-
-    function publishFullChainToGlobalMesh() {
-      initGlobalInternetMesh();
-      if (!gunBlocksNode || !Array.isArray(state.chain) || state.chain.length <= 1) return;
-      try {
-        for (let i = 1; i < state.chain.length; i++) {
-          const blk = state.chain[i];
-          if (blk && blk.hash) {
-            gunBlocksNode.get(`block_${blk.index}`).put(JSON.stringify(blk));
-          }
-        }
-        const tip = state.chain[state.chain.length - 1];
-        if (gunCheckpointsNode && tip && tip.hash) {
-          const chkKey = `height_${state.chain.length - 1}_${tip.hash.slice(0, 12)}`;
-          gunCheckpointsNode.get(chkKey).put(JSON.stringify({
-            height: state.chain.length - 1,
-            tipHash: tip.hash,
-            chain: state.chain
-          }));
-        }
-      } catch (_) {}
-    }
-
-    function publishTxToGlobalMesh(txPayload) {
-      if (!txPayload || !txPayload.txId) return;
-      initGlobalInternetMesh();
-      if (!gunMempoolNode) return;
-      try {
-        gunMempoolNode.get(`tx_${txPayload.txId}`).put(JSON.stringify(txPayload));
-      } catch (_) {}
-    }
-
-    function publishHeartbeatToGlobalMesh(addr, isActive, height) {
-      initGlobalInternetMesh();
-      if (!gunHeartbeatsNode || !addr) return;
-      try {
-        gunHeartbeatsNode.get(addr).put(JSON.stringify({
-          address: addr,
-          active: Boolean(isActive),
-          height: Number(height || 0),
-          ts: Math.floor(Date.now() / 1000)
-        }));
-      } catch (_) {}
-    }
-
-    // =========================================================================
 
     function getActiveNodeUrl() {
       try {
@@ -2151,10 +1942,9 @@
       const t = STRINGS[state.lang] || STRINGS.en;
       const candidates = getCandidateNodeUrls();
       broadcastSyncMessage("peer_discovery_ping", { nodeUrl: getNormalizedNodeUrl() });
-      initGlobalInternetMesh();
 
       if (!candidates.length) {
-        setSettingsFeedback(`${t.setNodeConnected} (Global WebRTC/Gun Mesh + ${Object.keys(peerActiveMiners).length} peers)`, false);
+        setSettingsFeedback(`${t.setNodeOffline} (${Object.keys(peerActiveMiners).length} local peers)`, false);
         return null;
       }
 
@@ -2176,7 +1966,7 @@
         return foundPeer;
       }
 
-      setSettingsFeedback(`${t.setNodeConnected} (Global P2P mesh active)`, false);
+      setSettingsFeedback(`${t.setNodeOffline} (0 HTTP peers, P2P mesh active)`, false);
       return null;
     }
 
@@ -2235,14 +2025,7 @@
       }
 
       remoteNodeStats.connected = true;
-      initGlobalInternetMesh();
       broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
-
-      // Request any higher blocks from Global P2P Internet Mesh
-      requestMissingGlobalBlocks(state.chain.length, state.chain.length + 50);
-      if (state.chain.length > 1) {
-        publishFullChainToGlobalMesh();
-      }
 
       const peerUrls = getCandidateNodeUrls();
       for (const baseUrl of peerUrls) {
@@ -2269,7 +2052,6 @@
             if (remoteCheck.valid && remoteChain.length > state.chain.length) {
               state.chain = remoteChain;
               broadcastSyncMessage("chain_synced", { chain: state.chain });
-              publishFullChainToGlobalMesh();
             } else if (state.chain.length > remoteChain.length) {
               for (let i = remoteChain.length; i < state.chain.length; i++) {
                 pushBlockToRemoteNode(state.chain[i]).catch(() => {});
@@ -2295,7 +2077,7 @@
 
       if (notifyManualStartWarning) {
         const msg = STRINGS[state.lang].nodeSyncedManualStart;
-        pushPowLog(`Global P2P full node synced at height #${Math.max(0, state.chain.length - 1)}.`);
+        pushPowLog(`P2P full node synced at height #${Math.max(0, state.chain.length - 1)}.`);
         setToast(msg, false);
       }
 
@@ -2307,7 +2089,6 @@
     }
 
     async function pushTxToRemoteNode(txPayload) {
-      publishTxToGlobalMesh(txPayload);
       const peerUrls = getCandidateNodeUrls();
       for (const baseUrl of peerUrls) {
         try {
@@ -2332,7 +2113,6 @@
     }
 
     async function pushBlockToRemoteNode(blockObj) {
-      publishBlockToGlobalMesh(blockObj);
       const peerUrls = getCandidateNodeUrls();
       if (!peerUrls.length) return { ok: true, p2pMesh: true };
       let anyOk = false;
@@ -2382,16 +2162,14 @@
         ? String(state.wallet.address).trim().toLowerCase()
         : `peer_${instanceSessionId}`;
       const isMiningNow = Boolean(state.isAutoMining || state.isBusyMining);
-      const heightNow = Math.max(0, state.chain.length - 1);
       peerActiveMiners[activeAddr] = {
         active: isMiningNow,
         ts: Math.floor(Date.now() / 1000)
       };
-      publishHeartbeatToGlobalMesh(activeAddr, isMiningNow, heightNow);
       broadcastSyncMessage("miner_heartbeat", {
         address: activeAddr,
         active: isMiningNow,
-        height: heightNow
+        height: Math.max(0, state.chain.length - 1)
       });
       const peerUrls = getCandidateNodeUrls();
       for (const baseUrl of peerUrls) {
@@ -2430,7 +2208,7 @@
       });
     }
 
-    async function enqueueVerifiedTransaction(txPayload, rebroadcast = true) {
+    async function enqueueVerifiedTransaction(txPayload) {
       if (!txPayload || typeof txPayload !== "object") {
         throw new Error("INVALID_TX_PAYLOAD");
       }
@@ -2461,10 +2239,8 @@
       if (!exists) {
         state.mempool.push(txPayload);
       }
-      if (rebroadcast) {
-        broadcastSyncMessage("tx_broadcast", { tx: txPayload });
-        await pushTxToRemoteNode(txPayload);
-      }
+      broadcastSyncMessage("tx_broadcast", { tx: txPayload });
+      await pushTxToRemoteNode(txPayload);
       return state.mempool[0];
     }
 
@@ -2543,8 +2319,6 @@
       state.uptimeSeconds = Number(entry.uptimeSeconds) || 0;
       state.onboardingPending = false;
       saveToStorage();
-      // Pull any existing blocks for this wallet from the global P2P internet mesh
-      syncWithRemoteNode(false);
     }
 
     function renderMiniLogBox() {
@@ -3154,7 +2928,6 @@
 
           await saveToStorage();
           broadcastSyncMessage("chain_synced", { chain: state.chain });
-          publishFullChainToGlobalMesh();
           closeModal();
           renderDashboard();
           renderMiniLogBox();
@@ -3467,12 +3240,6 @@
             const validPow = await verifyPowTargetForBlock(candidate);
             if (!validPow) {
               reject(new Error("POW_VERIFICATION_FAILED"));
-              return;
-            }
-
-            // Re-verify tip index right before appending in case a faster peer synced while hashing
-            if (candidate.index !== state.chain.length || candidate.prevHash !== state.chain[state.chain.length - 1].hash) {
-              reject(new Error("STALE_BLOCK_REORG"));
               return;
             }
 
@@ -4062,7 +3829,7 @@
         txPayload.senderPubKeyHex = signed.pubKeyHex;
         txPayload.txId = await dsha256Hex(JSON.stringify(txPayload));
 
-        await enqueueVerifiedTransaction(txPayload, true);
+        await enqueueVerifiedTransaction(txPayload);
         await saveToStorage();
         closeModal();
 
@@ -4258,7 +4025,7 @@
           }
         } else if (msg.type === "tx_broadcast" && msg.payload && msg.payload.tx) {
           try {
-            await enqueueVerifiedTransaction(msg.payload.tx, false);
+            await enqueueVerifiedTransaction(msg.payload.tx);
           } catch (_) {}
         } else if (msg.type === "block_mined" && msg.payload && msg.payload.block) {
           const blk = msg.payload.block;
@@ -4289,7 +4056,6 @@
 
     (async function initApp() {
       await loadFromStorage();
-      initGlobalInternetMesh();
       const hadExistingWallet = Boolean(state.wallet && state.wallet.address);
       if (!hadExistingWallet) {
         const starterPhrase = generateRandom12Phrase();
@@ -4323,7 +4089,6 @@
 
       window.addEventListener("online", () => {
         remoteNodeStats.connected = true;
-        initGlobalInternetMesh();
         syncWithRemoteNode(false);
       });
 
