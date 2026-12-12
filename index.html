@@ -867,9 +867,10 @@
         errBalance: "Insufficient balance for amount + gas fee.",
         blockFound: "Valid Block #%d mined! Reward: +%s BIT",
         txConfirmed: "Tx mined in Block #%d! Auto Fee: %s BIT",
-        miningStopped: "Mining stopped immediately.",
+        miningStopped: "Mining stopped. Stays stopped until restarted.",
         miningBlockedOffline: "Offline / Node disconnected! Connect to an online Node URL to mine.",
-        nodeSyncedManualStart: "Consensus node switched! Blocks & balance preserved.",
+        nodeSyncedAutoStart: "Node connected! Auto-mining started.",
+        nodeSyncedManualStart: "Consensus node synced! Blocks & balance preserved.",
         modalSettingsTitle: "Node & Mining Settings",
         setNodeUrlLbl: "Consensus Node URL",
         setSaveBtn: "Save",
@@ -970,9 +971,10 @@
         errBalance: "Saldo tidak cukup untuk jumlah + gas fee.",
         blockFound: "Blok Valid #%d ditambang! Reward: +%s BIT",
         txConfirmed: "Tx masuk Blok #%d! Fee Otomatis: %s BIT",
-        miningStopped: "Penambangan dihentikan seketika.",
+        miningStopped: "Penambangan dihentikan. Tetap berhenti meski terhubung ke node hingga dijalankan ulang.",
         miningBlockedOffline: "Offline / Node terputus! Hubungkan ke URL Node online untuk menambang.",
-        nodeSyncedManualStart: "Node konsensus berganti! Saldo & blok tetap.",
+        nodeSyncedAutoStart: "Terhubung ke node! Penambangan otomatis berjalan.",
+        nodeSyncedManualStart: "Node konsensus tersinkronisasi! Saldo & blok tetap.",
         modalSettingsTitle: "Pengaturan Node & Mining",
         setNodeUrlLbl: "URL Node Konsensus",
         setSaveBtn: "Simpan",
@@ -1754,6 +1756,7 @@
       mempool: [],
       isAutoMining: false,
       isBusyMining: false,
+      userStoppedMining: false,
       abortFlag: false,
       hashrate: 0,
       peakHashrate: 0,
@@ -1768,7 +1771,7 @@
         engineMode: "auto",
         batchSize: 600,
         autoCleanMempool: true,
-        autoResumeMining: false
+        autoResumeMining: true
       }
     };
 
@@ -1825,7 +1828,6 @@
       if (remoteNodeStats.connected) {
         return true;
       }
-      // Verify live connection to the configured Node URL before allowing mining
       const ok = await syncWithRemoteNode(false);
       return Boolean(ok && remoteNodeStats.connected);
     }
@@ -1935,11 +1937,30 @@
       return true;
     }
 
+    async function startAutoMiningWhenConnected(announce = false) {
+      if (state.userStoppedMining) return false;
+      if (!isOnlineAndNodeConnected()) return false;
+      if (state.isAutoMining || state.isBusyMining) return true;
+      if (!(await ensureWalletOrPrompt())) return false;
+      state.abortFlag = false;
+      state.isAutoMining = true;
+      syncActiveWalletTelemetry(false);
+      emitMinerHeartbeat();
+      renderDashboard();
+      if (announce) {
+        const msg = STRINGS[state.lang].nodeSyncedAutoStart;
+        pushPowLog(msg);
+        setToast(msg, false);
+      }
+      runAutoMineLoop();
+      return true;
+    }
+
     async function syncWithRemoteNode(notifyManualStartWarning = false) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         remoteNodeStats.connected = false;
         if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false);
+          stopContinuousMining(false, false);
           setToast(STRINGS[state.lang].miningBlockedOffline, true);
         }
         renderDashboard();
@@ -1949,7 +1970,7 @@
       if (!baseUrl) {
         remoteNodeStats.connected = false;
         if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false);
+          stopContinuousMining(false, false);
         }
         renderDashboard();
         return false;
@@ -1959,7 +1980,7 @@
         if (!data) {
           remoteNodeStats.connected = false;
           if (state.isAutoMining || state.isBusyMining) {
-            stopContinuousMining(false);
+            stopContinuousMining(false, false);
             setToast(STRINGS[state.lang].miningBlockedOffline, true);
           }
           renderDashboard();
@@ -1971,11 +1992,6 @@
         state.nodeUrl = baseUrl;
         try { localStorage.setItem("bitcent_node_url", baseUrl); } catch (_) {}
         rememberCandidateNodeUrl(baseUrl);
-
-        // Jangan pernah memulai penambangan secara otomatis saat node terhubung
-        if (!state.isBusyMining) {
-          state.isAutoMining = false;
-        }
 
         if (typeof data.activeMiners === "number") {
           remoteNodeStats.activeMiners = Math.max(1, data.activeMiners);
@@ -2019,11 +2035,12 @@
         await saveToStorage();
 
         const nodeSwitched = prevNodeUrl !== baseUrl;
-        const warnMsg = STRINGS[state.lang].nodeSyncedManualStart;
-        if (wasOffline || notifyManualStartWarning || nodeSwitched) {
+        if ((wasOffline || nodeSwitched) && !state.userStoppedMining && !state.isAutoMining && !state.isBusyMining) {
+          await startAutoMiningWhenConnected(true);
+        } else if (notifyManualStartWarning) {
+          const msg = STRINGS[state.lang].nodeSyncedManualStart;
           pushPowLog(`Consensus node connected: ${baseUrl}`);
-          pushPowLog(warnMsg);
-          setToast(warnMsg, false);
+          setToast(msg, false);
         }
 
         if (!state.isBusyMining && !state.isAutoMining) {
@@ -2034,7 +2051,7 @@
       } catch (_) {
         remoteNodeStats.connected = false;
         if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false);
+          stopContinuousMining(false, false);
           setToast(STRINGS[state.lang].miningBlockedOffline, true);
         }
         renderDashboard();
@@ -2234,7 +2251,7 @@
 
     function activateWalletProfile(walletObj) {
       if (!walletObj || !walletObj.address) return;
-      stopContinuousMining(false);
+      stopContinuousMining(false, false);
       syncActiveWalletTelemetry(false);
       const key = String(walletObj.address).trim().toLowerCase();
       const existing = state.walletsVault[key] || null;
@@ -2551,7 +2568,7 @@
         hashrateCurve: Array.isArray(state.hashrateCurve) ? state.hashrateCurve.slice(-20) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         powLogs: Array.isArray(state.powLogs) ? state.powLogs.slice(-40) : [],
         uptimeSeconds: Number(state.uptimeSeconds) || 0,
-        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false }, { autoResumeMining: false })
+        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true })
       });
     }
 
@@ -2683,9 +2700,9 @@
               engineMode: ["auto", "worker", "async"].includes(parsed.miningPrefs.engineMode) ? parsed.miningPrefs.engineMode : "auto",
               batchSize: Math.max(100, Math.min(5000, Number(parsed.miningPrefs.batchSize) || 600)),
               autoCleanMempool: parsed.miningPrefs.autoCleanMempool !== false,
-              autoResumeMining: false
+              autoResumeMining: parsed.miningPrefs.autoResumeMining !== false
             }
-          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false }
+          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true }
       };
     }
 
@@ -2722,6 +2739,7 @@
         state.uptimeSeconds = 0;
         state.isAutoMining = false;
         state.isBusyMining = false;
+        state.userStoppedMining = false;
         await saveToStorage();
         return;
       }
@@ -2784,9 +2802,7 @@
 
       state.isAutoMining = false;
       state.isBusyMining = false;
-      if (state.miningPrefs) {
-        state.miningPrefs.autoResumeMining = false;
-      }
+      state.userStoppedMining = false;
 
       try {
         const directSavedNode = localStorage.getItem("bitcent_node_url");
@@ -3004,7 +3020,10 @@
       return true;
     }
 
-    function stopContinuousMining(userTriggered = false) {
+    function stopContinuousMining(userTriggered = false, keepManualStopLock = true) {
+      if (userTriggered && keepManualStopLock) {
+        state.userStoppedMining = true;
+      }
       state.abortFlag = true;
       state.isAutoMining = false;
       state.isBusyMining = false;
@@ -3232,9 +3251,9 @@
         clearTimeout(autoMineTimer);
         autoMineTimer = null;
       }
-      if (!state.isAutoMining || state.abortFlag || !isOnlineAndNodeConnected()) {
+      if (!state.isAutoMining || state.abortFlag || state.userStoppedMining || !isOnlineAndNodeConnected()) {
         if (!isOnlineAndNodeConnected()) {
-          stopContinuousMining(false);
+          stopContinuousMining(false, false);
           setToast(STRINGS[state.lang].miningBlockedOffline, true);
         }
         state.isBusyMining = false;
@@ -3259,7 +3278,7 @@
         renderDashboard();
       }
 
-      if (state.isAutoMining && !state.abortFlag) {
+      if (state.isAutoMining && !state.abortFlag && !state.userStoppedMining) {
         autoMineTimer = setTimeout(() => {
           runAutoMineLoop();
         }, 180);
@@ -3268,7 +3287,7 @@
 
     async function handleCoinTap() {
       if (state.isAutoMining || state.isBusyMining) {
-        stopContinuousMining(true);
+        stopContinuousMining(true, true);
         return;
       }
       const onlineOk = await ensureOnlineNodeBeforeMining();
@@ -3278,6 +3297,7 @@
         return;
       }
       if (!(await ensureWalletOrPrompt())) return;
+      state.userStoppedMining = false;
       state.abortFlag = false;
       state.isAutoMining = true;
       syncActiveWalletTelemetry(true);
@@ -3298,7 +3318,7 @@
 
     async function mineSingleBlockAction() {
       if (state.isAutoMining || state.isBusyMining) {
-        stopContinuousMining(true);
+        stopContinuousMining(true, true);
         return;
       }
       const onlineOk = await ensureOnlineNodeBeforeMining();
@@ -3309,6 +3329,7 @@
       }
       if (!(await ensureWalletOrPrompt())) return;
 
+      state.userStoppedMining = false;
       state.abortFlag = false;
       try {
         const mined = await mineConsensusBlockWithWorker(null, false);
@@ -3327,7 +3348,6 @@
     }
 
     function openWalletModal(subView = "details") {
-      stopContinuousMining(false);
       state.modalMode = "wallet";
       document.getElementById("modalBackdrop").classList.remove("hidden");
       switchWalletModalView(subView);
@@ -3415,6 +3435,9 @@
         closeModal();
         renderDashboard();
         renderMiniLogBox();
+        if (isOnlineAndNodeConnected() && !state.userStoppedMining) {
+          await startAutoMiningWhenConnected(true);
+        }
         setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
       } catch (err) {
         setToast(err.message, true);
@@ -3431,6 +3454,9 @@
         closeModal();
         renderDashboard();
         renderMiniLogBox();
+        if (isOnlineAndNodeConnected() && !state.userStoppedMining) {
+          await startAutoMiningWhenConnected(true);
+        }
         setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
       } catch (err) {
         setToast(err.message, true);
@@ -3539,7 +3565,6 @@
 
     async function openSendModal() {
       if (!(await ensureWalletOrPrompt())) return;
-      stopContinuousMining(false);
       const t = STRINGS[state.lang];
       state.modalMode = "send";
       document.getElementById("modalBackdrop").classList.remove("hidden");
@@ -3648,7 +3673,7 @@
         }
       }
 
-      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false };
+      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true };
       const selEngine = document.getElementById("selSetEngineMode");
       const selBatch = document.getElementById("selSetBatchSize");
       const chkClean = document.getElementById("chkSetAutoCleanMempool");
@@ -3712,7 +3737,7 @@
         engineMode: selEngine ? selEngine.value : "auto",
         batchSize: selBatch ? Number(selBatch.value) || 600 : 600,
         autoCleanMempool: chkClean ? Boolean(chkClean.checked) : true,
-        autoResumeMining: false
+        autoResumeMining: true
       };
       await saveToStorage();
       setSettingsFeedback(t.setPrefsSaved, false);
@@ -3820,6 +3845,9 @@
         state.isBusyMining = false;
         emitMinerHeartbeat();
         renderDashboard();
+        if (isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining) {
+          runAutoMineLoop();
+        }
       }
     }
 
@@ -4003,6 +4031,7 @@
       }
       state.isAutoMining = false;
       state.isBusyMining = false;
+      state.userStoppedMining = false;
       state.onboardingPending = false;
       const synced = await syncWithRemoteNode(false);
       if (!synced) {
@@ -4016,6 +4045,9 @@
           }
         }
       }
+      if (isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining && !state.isBusyMining) {
+        await startAutoMiningWhenConnected(true);
+      }
       emitMinerHeartbeat();
       renderDashboard();
       renderMiniLogBox();
@@ -4024,14 +4056,13 @@
       window.addEventListener("offline", () => {
         remoteNodeStats.connected = false;
         if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false);
+          stopContinuousMining(false, false);
           setToast(STRINGS[state.lang].miningBlockedOffline, true);
         }
         renderDashboard();
       });
 
       window.addEventListener("online", () => {
-        // Cek koneksi node secara pasif saat kembali online, JANGAN auto-start mining
         syncWithRemoteNode(false);
       });
 
