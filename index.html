@@ -75,134 +75,178 @@
 
   <div id="minerCard" class="app-frame relative w-full max-w-[430px] h-full max-h-[820px] rounded-[28px] flex flex-col px-3.5 py-3 sm:px-4 sm:py-3.5 overflow-hidden">
 
-    <!-- HEADER -->
-    <header class="flex items-center justify-between gap-2 shrink-0 pb-2 border-b border-slate-800/80">
-      <div class="min-w-0">
-        <div class="flex items-center gap-1.5">
-          <span class="text-sm font-extrabold tracking-tight text-white">Bit Miner</span>
-          <span class="mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-400/30">BIT P2P</span>
+    <!-- TAMPILAN AWAL (SETIAP MEMBUKA APLIKASI): LOGO + CREATE WALLET + IMPORT WALLET -->
+    <section id="welcomeScreen" class="flex-1 min-h-0 flex flex-col justify-between py-1 overflow-y-auto custom-scroll">
+      <div class="text-center pt-1">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-[10px] mono font-bold text-violet-300">
+          BIT (BIT) • DECENTRALIZED P2P
         </div>
-        <div id="txtWalletAddr" class="mono text-[10px] text-slate-400 truncate">bs:...</div>
+        <h1 class="text-lg font-extrabold tracking-tight text-white mt-1.5">Bit Miner Wallet</h1>
+        <p class="text-[11px] text-slate-400">Buat atau impor wallet untuk mulai menambang &amp; bertransaksi</p>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span id="badgePeerCount" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-          0/0 PEER
-        </span>
-        <button id="btnSyncPeers" type="button" onclick="syncNetworkAndRender(true)" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 border border-slate-700">
-          Sync
-        </button>
-      </div>
-    </header>
+      <div class="flex flex-col items-center my-2">
+        <div class="w-[156px] h-[156px] rounded-full flex items-center justify-center">
+          <svg class="w-full h-full" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-label="Bit Logo">
+            <defs>
+              <radialGradient id="expPurpleCoinWelcome" cx="38%" cy="30%" r="72%">
+                <stop offset="0%" stop-color="#9b51ff" />
+                <stop offset="55%" stop-color="#6d1ce8" />
+                <stop offset="100%" stop-color="#370682" />
+              </radialGradient>
+              <filter id="expCoinShadowWelcome" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="3.5" stdDeviation="2.8" flood-color="#14032b" flood-opacity="0.6" />
+              </filter>
+            </defs>
+            <circle cx="120" cy="120" r="116" fill="url(#expPurpleCoinWelcome)" />
+            <g transform="translate(120, 120) rotate(13) translate(-120, -120)" fill="#ffffff" filter="url(#expCoinShadowWelcome)">
+              <rect x="130" y="61" width="13" height="24" rx="2.5" />
+              <path fill-rule="evenodd" clip-rule="evenodd"
+                d="M 76 62 H 112 V 93 C 119.5 86 129.5 82.5 142 82.5 C 167.5 82.5 185 100.5 185 127 C 185 153.5 167.5 171.5 142 171.5 H 76 V 158.5 H 83.5 C 87.5 158.5 90 156 90 152 V 81.5 C 90 77.5 87.5 75 83.5 75 H 76 V 62 Z
+                   M 137.5 103.5 C 122.5 103.5 112 113.2 112 127 C 112 140.8 122.5 150.5 137.5 150.5 C 152.5 150.5 162.5 140.8 162.5 127 C 162.5 113.2 152.5 103.5 137.5 103.5 Z" />
+              <rect x="108" y="169" width="13" height="24" rx="2.5" />
+              <rect x="130" y="169" width="13" height="24" rx="2.5" />
+            </g>
+          </svg>
+        </div>
 
-    <!-- CREATE & IMPORT WALLET BUTTONS -->
-    <section class="grid grid-cols-2 gap-1.5 mt-2 shrink-0">
-      <button id="btnCreateWallet" type="button" onclick="createNewBitWallet()" class="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[10px] font-extrabold text-amber-300 border border-amber-400/30 truncate">
-        + Create Wallet
-      </button>
-      <button id="btnToggleImportWallet" type="button" onclick="toggleImportWalletBox()" class="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[10px] font-extrabold text-violet-300 border border-violet-400/30 truncate">
-        Import Wallet
-      </button>
-    </section>
-
-    <!-- IMPORT WALLET PANEL (12-WORD PASSPHRASE OR JSON BACKUP) -->
-    <section id="importWalletPanel" class="hidden panel-dark rounded-xl p-2 mt-1.5 shrink-0 space-y-1.5">
-      <div class="flex items-center justify-between">
-        <span class="text-[9.5px] font-bold text-violet-300">Import Wallet (12 Kata / JSON)</span>
-        <button id="btnExportWalletJson" type="button" onclick="exportWalletBackup()" class="mono text-[9px] text-amber-300 hover:underline">
-          Copy JSON
-        </button>
-      </div>
-      <textarea id="inpImportWalletData" rows="2" placeholder="Tempel 12 kata passphrase atau JSON backup wallet..." class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-violet-400 focus:outline-none px-2 py-1 mono text-[9.5px] text-slate-200 resize-none"></textarea>
-      <div class="flex items-center justify-end gap-1.5">
-        <button type="button" onclick="toggleImportWalletBox(false)" class="px-2 py-1 rounded-lg bg-slate-800 text-[9px] mono text-slate-300">
-          Batal
-        </button>
-        <button id="btnConfirmImportWallet" type="button" onclick="importBitWallet()" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-[9.5px] font-extrabold text-white">
-          Pulihkan Wallet
-        </button>
-      </div>
-    </section>
-
-    <!-- CENTER BIT LOGO & BALANCE -->
-    <section class="flex flex-col items-center justify-center mt-2 shrink-0">
-      <div class="w-[84px] h-[84px] rounded-full flex items-center justify-center">
-        <svg class="w-full h-full" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-label="Bit Logo">
-          <defs>
-            <radialGradient id="expPurpleCoin" cx="38%" cy="30%" r="72%">
-              <stop offset="0%" stop-color="#9b51ff" />
-              <stop offset="55%" stop-color="#6d1ce8" />
-              <stop offset="100%" stop-color="#370682" />
-            </radialGradient>
-            <filter id="expCoinShadow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="3.5" stdDeviation="2.8" flood-color="#14032b" flood-opacity="0.6" />
-            </filter>
-          </defs>
-          <circle cx="120" cy="120" r="116" fill="url(#expPurpleCoin)" />
-          <g transform="translate(120, 120) rotate(13) translate(-120, -120)" fill="#ffffff" filter="url(#expCoinShadow)">
-            <rect x="130" y="61" width="13" height="24" rx="2.5" />
-            <path fill-rule="evenodd" clip-rule="evenodd"
-              d="M 76 62 H 112 V 93 C 119.5 86 129.5 82.5 142 82.5 C 167.5 82.5 185 100.5 185 127 C 185 153.5 167.5 171.5 142 171.5 H 76 V 158.5 H 83.5 C 87.5 158.5 90 156 90 152 V 81.5 C 90 77.5 87.5 75 83.5 75 H 76 V 62 Z
-                 M 137.5 103.5 C 122.5 103.5 112 113.2 112 127 C 112 140.8 122.5 150.5 137.5 150.5 C 152.5 150.5 162.5 140.8 162.5 127 C 162.5 113.2 152.5 103.5 137.5 103.5 Z" />
-            <rect x="108" y="169" width="13" height="24" rx="2.5" />
-            <rect x="130" y="169" width="13" height="24" rx="2.5" />
-          </g>
-        </svg>
+        <div id="welcomeWalletPreview" class="mt-2 panel-dark rounded-xl px-3 py-1.5 mono text-[10px] text-sky-300 max-w-full truncate">
+          Wallet aktif: bs:...
+        </div>
+        <div id="welcomePassphraseBox" class="hidden mt-1.5 panel-dark rounded-xl px-3 py-1.5 mono text-[9.5px] text-amber-300 break-all text-center"></div>
       </div>
 
-      <div id="valBalance" class="mono text-lg font-extrabold text-white mt-1">0.00000000 BIT</div>
-      <div id="valMinerStatus" class="mono text-[10px] text-slate-400">Siap menambang • Peer: -</div>
-    </section>
+      <div class="space-y-2 pb-1">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnWelcomeCreateWallet" type="button" onclick="createNewBitWallet(true)" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-extrabold text-amber-300 border border-amber-400/40">
+            Create Wallet
+          </button>
+          <button id="btnWelcomeImportWallet" type="button" onclick="toggleWelcomeImportBox()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-extrabold text-violet-300 border border-violet-400/40">
+            Import Wallet
+          </button>
+        </div>
 
-    <!-- STATS GRID -->
-    <section class="grid grid-cols-3 gap-1.5 mt-2 shrink-0">
-      <div class="panel-dark rounded-xl px-2 py-1.5">
-        <div class="text-[9px] text-slate-400">Height</div>
-        <div id="valHeight" class="mono text-xs font-extrabold text-sky-300 truncate">#0</div>
-      </div>
-      <div class="panel-dark rounded-xl px-2 py-1.5">
-        <div class="text-[9px] text-slate-400">Hashrate</div>
-        <div id="valHashrate" class="mono text-xs font-extrabold text-amber-300 truncate">0 H/s</div>
-      </div>
-      <div class="panel-dark rounded-xl px-2 py-1.5">
-        <div class="text-[9px] text-slate-400">Reward</div>
-        <div id="valReward" class="mono text-xs font-extrabold text-emerald-300 truncate">10.00 BIT</div>
-      </div>
-    </section>
+        <div id="welcomeImportBox" class="hidden panel-dark rounded-xl p-2 space-y-1.5">
+          <textarea id="inpWelcomeImportData" rows="2" placeholder="Masukkan 12 kata passphrase atau JSON backup wallet..." class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-violet-400 focus:outline-none px-2 py-1 mono text-[10px] text-slate-200 resize-none"></textarea>
+          <button type="button" onclick="importBitWallet('welcome')" class="w-full py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-[10.5px] font-extrabold text-white">
+            Pulihkan &amp; Gunakan Wallet
+          </button>
+        </div>
 
-    <!-- MINE BUTTON -->
-    <section class="mt-2 shrink-0">
-      <button id="btnToggleMine" type="button" onclick="toggleMining()" class="amber-cta w-full py-2 rounded-xl text-xs font-extrabold uppercase tracking-wide">
-        Mulai Tambang BIT
-      </button>
-    </section>
-
-    <!-- QUICK SEND TX -->
-    <section class="panel-dark rounded-xl p-2 mt-2 shrink-0 space-y-1.5">
-      <div class="flex items-center justify-between">
-        <span class="text-[10px] font-bold text-slate-300">Kirim BIT (Broadcast P2P)</span>
-        <span class="mono text-[9px] text-slate-400">Fee 0.00000001 BIT</span>
-      </div>
-      <input id="inpToAddr" type="text" placeholder="Alamat tujuan bs:..." class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1 mono text-[10px] text-sky-200" />
-      <div class="flex items-center gap-1.5">
-        <input id="inpAmountBit" type="number" step="0.00000001" min="0.00000001" placeholder="Jumlah BIT" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1 mono text-[10px] text-emerald-200" />
-        <button id="btnSendBit" type="button" onclick="sendSignedBitTx()" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-[10px] font-extrabold text-white shrink-0">
-          Kirim
+        <button id="btnEnterMainMiner" type="button" onclick="enterMainMinerScreen()" class="amber-cta w-full py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wide">
+          Lanjut ke Bit Miner
         </button>
       </div>
     </section>
 
-    <!-- LOGS -->
-    <main id="minerLogList" class="flex-1 min-h-0 mt-2 overflow-y-auto custom-scroll space-y-1 pr-0.5">
-      <div class="panel-dark rounded-xl px-2.5 py-1.5 mono text-[9.5px] text-slate-400">
-        Siap menyinkronkan rantai dan mempool BIT...
-      </div>
-    </main>
+    <!-- TAMPILAN UTAMA BIT MINER -->
+    <div id="mainMinerScreen" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden">
+      <!-- HEADER -->
+      <header class="flex items-center justify-between gap-2 shrink-0 pb-2 border-b border-slate-800/80">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm font-extrabold tracking-tight text-white">Bit Miner</span>
+            <span class="mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-400/30">BIT P2P</span>
+          </div>
+          <div id="txtWalletAddr" class="mono text-[10px] text-slate-400 truncate">bs:...</div>
+        </div>
 
-    <footer class="mt-2 pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[9px] mono text-slate-400 shrink-0">
-      <span id="txtMempoolInfo">Mempool: 0 tx</span>
-      <span id="txtCapInfo">Max: 2,100,000 BIT</span>
-    </footer>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="openWelcomeScreen()" class="px-2 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-[9.5px] font-bold text-violet-300 border border-slate-700">
+            Wallet
+          </button>
+          <span id="badgePeerCount" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            0/0 PEER
+          </span>
+          <button id="btnSyncPeers" type="button" onclick="syncNetworkAndRender(true)" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 border border-slate-700">
+            Sync
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN SCROLLABLE AREA FOR LARGE LOGO & CONTROLS -->
+      <div class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-0.5 space-y-2 mt-2">
+        <!-- CENTER LARGE BIT LOGO & BALANCE -->
+        <section class="flex flex-col items-center justify-center shrink-0">
+          <div class="w-[216px] h-[216px] rounded-full flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-label="Bit Logo">
+              <defs>
+                <radialGradient id="expPurpleCoin" cx="38%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="#9b51ff" />
+                  <stop offset="55%" stop-color="#6d1ce8" />
+                  <stop offset="100%" stop-color="#370682" />
+                </radialGradient>
+                <filter id="expCoinShadow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="3.5" stdDeviation="2.8" flood-color="#14032b" flood-opacity="0.6" />
+                </filter>
+              </defs>
+              <circle cx="120" cy="120" r="116" fill="url(#expPurpleCoin)" />
+              <g transform="translate(120, 120) rotate(13) translate(-120, -120)" fill="#ffffff" filter="url(#expCoinShadow)">
+                <rect x="130" y="61" width="13" height="24" rx="2.5" />
+                <path fill-rule="evenodd" clip-rule="evenodd"
+                  d="M 76 62 H 112 V 93 C 119.5 86 129.5 82.5 142 82.5 C 167.5 82.5 185 100.5 185 127 C 185 153.5 167.5 171.5 142 171.5 H 76 V 158.5 H 83.5 C 87.5 158.5 90 156 90 152 V 81.5 C 90 77.5 87.5 75 83.5 75 H 76 V 62 Z
+                     M 137.5 103.5 C 122.5 103.5 112 113.2 112 127 C 112 140.8 122.5 150.5 137.5 150.5 C 152.5 150.5 162.5 140.8 162.5 127 C 162.5 113.2 152.5 103.5 137.5 103.5 Z" />
+                <rect x="108" y="169" width="13" height="24" rx="2.5" />
+                <rect x="130" y="169" width="13" height="24" rx="2.5" />
+              </g>
+            </svg>
+          </div>
+
+          <div id="valBalance" class="mono text-lg font-extrabold text-white mt-1">0.00000000 BIT</div>
+          <div id="valMinerStatus" class="mono text-[10px] text-slate-400 text-center">Siap menambang • Peer: -</div>
+        </section>
+
+        <!-- STATS GRID -->
+        <section class="grid grid-cols-3 gap-1.5 shrink-0">
+          <div class="panel-dark rounded-xl px-2 py-1.5">
+            <div class="text-[9px] text-slate-400">Height</div>
+            <div id="valHeight" class="mono text-xs font-extrabold text-sky-300 truncate">#0</div>
+          </div>
+          <div class="panel-dark rounded-xl px-2 py-1.5">
+            <div class="text-[9px] text-slate-400">Hashrate</div>
+            <div id="valHashrate" class="mono text-xs font-extrabold text-amber-300 truncate">0 H/s</div>
+          </div>
+          <div class="panel-dark rounded-xl px-2 py-1.5">
+            <div class="text-[9px] text-slate-400">Reward</div>
+            <div id="valReward" class="mono text-xs font-extrabold text-emerald-300 truncate">10.00 BIT</div>
+          </div>
+        </section>
+
+        <!-- MINE BUTTON -->
+        <section class="shrink-0">
+          <button id="btnToggleMine" type="button" onclick="toggleMining()" class="amber-cta w-full py-2 rounded-xl text-xs font-extrabold uppercase tracking-wide">
+            Mulai Tambang BIT
+          </button>
+        </section>
+
+        <!-- QUICK SEND TX -->
+        <section class="panel-dark rounded-xl p-2 shrink-0 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-slate-300">Kirim BIT (Broadcast P2P)</span>
+            <span class="mono text-[9px] text-slate-400">Fee 0.00000001 BIT</span>
+          </div>
+          <input id="inpToAddr" type="text" placeholder="Alamat tujuan bs:..." class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1 mono text-[10px] text-sky-200" />
+          <div class="flex items-center gap-1.5">
+            <input id="inpAmountBit" type="number" step="0.00000001" min="0.00000001" placeholder="Jumlah BIT" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1 mono text-[10px] text-emerald-200" />
+            <button id="btnSendBit" type="button" onclick="sendSignedBitTx()" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-[10px] font-extrabold text-white shrink-0">
+              Kirim
+            </button>
+          </div>
+        </section>
+
+        <!-- LOGS -->
+        <main id="minerLogList" class="space-y-1">
+          <div class="panel-dark rounded-xl px-2.5 py-1.5 mono text-[9.5px] text-slate-400">
+            Siap menyinkronkan rantai dan mempool BIT...
+          </div>
+        </main>
+      </div>
+
+      <footer class="mt-2 pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[9px] mono text-slate-400 shrink-0">
+        <span id="txtMempoolInfo">Mempool: 0 tx</span>
+        <span id="txtCapInfo">Max: 2,100,000 BIT</span>
+      </footer>
+    </div>
   </div>
 
   <script>
@@ -247,12 +291,45 @@
       chain: [],
       mempool: [],
       powLogs: [],
-      wallet: null, // { address, passphrase, pubKeyHex, privKeyJwk }
+      wallet: null,
       mining: false,
       hashrate: 0,
       peakHashrate: 0,
       txCounter: 0
     };
+
+    function openWelcomeScreen() {
+      document.getElementById("welcomeScreen")?.classList.remove("hidden");
+      document.getElementById("mainMinerScreen")?.classList.add("hidden");
+      renderWelcomeWalletInfo();
+    }
+
+    function enterMainMinerScreen() {
+      document.getElementById("welcomeScreen")?.classList.add("hidden");
+      document.getElementById("mainMinerScreen")?.classList.remove("hidden");
+      renderMinerUi();
+    }
+
+    function toggleWelcomeImportBox() {
+      document.getElementById("welcomeImportBox")?.classList.toggle("hidden");
+    }
+
+    function renderWelcomeWalletInfo() {
+      const w = minerState.wallet;
+      const prevEl = document.getElementById("welcomeWalletPreview");
+      if (prevEl) {
+        prevEl.textContent = w ? `Wallet aktif: ${w.address}` : "Wallet aktif: bs:...";
+      }
+      const phraseEl = document.getElementById("welcomePassphraseBox");
+      if (phraseEl) {
+        if (w && w.passphrase) {
+          phraseEl.textContent = `12-Word Passphrase: ${w.passphrase}`;
+          phraseEl.classList.remove("hidden");
+        } else {
+          phraseEl.classList.add("hidden");
+        }
+      }
+    }
 
     function normalizePeer(raw) {
       const s = String(raw || "").trim().replace(/\/+$/, "");
@@ -389,52 +466,21 @@
       };
     }
 
-    async function createNewBitWallet() {
+    async function createNewBitWallet(fromWelcome = false) {
       const phrase = generate12WordPassphrase();
       const w = await deriveKeyPairFromPassphrase(phrase);
       minerState.wallet = w;
       pushLog(`Wallet baru dibuat: ${w.address}`);
       pushLog(`12-Word Passphrase: ${w.passphrase}`);
       await persistMinerSnapshot(false);
+      renderWelcomeWalletInfo();
       renderMinerUi();
+      if (!fromWelcome) enterMainMinerScreen();
     }
 
-    function toggleImportWalletBox(forceState) {
-      const panel = document.getElementById("importWalletPanel");
-      if (!panel) return;
-      const shouldShow = typeof forceState === "boolean" ? forceState : panel.classList.contains("hidden");
-      panel.classList.toggle("hidden", !shouldShow);
-    }
-
-    async function exportWalletBackup() {
-      const w = await ensureWalletIdentity();
-      const backupObj = {
-        symbol: "BIT",
-        address: w.address,
-        passphrase: w.passphrase || "",
-        pubKeyHex: w.pubKeyHex,
-        privKeyJwk: w.privKeyJwk
-      };
-      const text = JSON.stringify(backupObj, null, 2);
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
-          pushLog("JSON backup wallet disalin ke clipboard.");
-        } else {
-          const inp = document.getElementById("inpImportWalletData");
-          if (inp) inp.value = text;
-          pushLog("JSON backup wallet dimuat ke kolom.");
-        }
-      } catch (_) {
-        const inp = document.getElementById("inpImportWalletData");
-        if (inp) inp.value = text;
-        pushLog("JSON backup wallet siap disalin.");
-      }
-      renderMinerUi();
-    }
-
-    async function importBitWallet() {
-      const raw = String(document.getElementById("inpImportWalletData")?.value || "").trim();
+    async function importBitWallet(source = "welcome") {
+      const inpId = source === "welcome" ? "inpWelcomeImportData" : "inpWelcomeImportData";
+      const raw = String(document.getElementById(inpId)?.value || "").trim();
       if (!raw) {
         pushLog("Masukkan 12 kata passphrase atau JSON backup wallet.");
         renderMinerUi();
@@ -452,9 +498,10 @@
               privKeyJwk: parsed.privKeyJwk
             };
             pushLog(`Wallet JSON diimpor: ${minerState.wallet.address}`);
-            toggleImportWalletBox(false);
             await persistMinerSnapshot(false);
+            renderWelcomeWalletInfo();
             renderMinerUi();
+            enterMainMinerScreen();
             return;
           }
         } catch (_) {}
@@ -470,9 +517,10 @@
       const w = await deriveKeyPairFromPassphrase(words.join(" "));
       minerState.wallet = w;
       pushLog(`Wallet dipulihkan dari 12 kata: ${w.address}`);
-      toggleImportWalletBox(false);
       await persistMinerSnapshot(false);
+      renderWelcomeWalletInfo();
       renderMinerUi();
+      enterMainMinerScreen();
     }
 
     async function ensureWalletIdentity() {
@@ -689,6 +737,7 @@
 
       minerState.peers = Array.from(peerSet);
       await ensureWalletIdentity();
+      renderWelcomeWalletInfo();
     }
 
     async function probeAndSyncPeers() {
@@ -766,14 +815,17 @@
 
     function renderMinerUi() {
       const w = minerState.wallet;
-      document.getElementById("txtWalletAddr").textContent = w ? w.address : "bs:...";
+      const addrEl = document.getElementById("txtWalletAddr");
+      if (addrEl) addrEl.textContent = w ? w.address : "bs:...";
 
       const onlinePeers = minerState.peers.filter((p) => minerState.peerOnlineMap.get(p)).length;
       const badge = document.getElementById("badgePeerCount");
-      badge.textContent = `${onlinePeers}/${minerState.peers.length} PEER`;
-      badge.className = onlinePeers > 0
-        ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
-        : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+      if (badge) {
+        badge.textContent = `${onlinePeers}/${minerState.peers.length} PEER`;
+        badge.className = onlinePeers > 0
+          ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+          : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+      }
 
       const { balances, minted } = computeBalancesAndMinted(minerState.chain);
       const myBal = w ? (balances.get(w.address.toLowerCase()) || 0n) : 0n;
@@ -789,7 +841,7 @@
         : `Siap menambang • Peer: ${minerState.activePeer || "lokal"}`;
 
       const btnMine = document.getElementById("btnToggleMine");
-      btnMine.textContent = minerState.mining ? "Hentikan Tambang BIT" : "Mulai Tambang BIT";
+      if (btnMine) btnMine.textContent = minerState.mining ? "Hentikan Tambang BIT" : "Mulai Tambang BIT";
 
       document.getElementById("txtMempoolInfo").textContent = `Mempool: ${minerState.mempool.length} tx`;
 
@@ -947,6 +999,7 @@
     (async function initBitMiner() {
       await loadLocalMinerSnapshot();
       await syncNetworkAndRender(false);
+      openWelcomeScreen();
       setInterval(() => {
         if (!minerState.mining) syncNetworkAndRender(false);
       }, 6000);
