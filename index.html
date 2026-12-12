@@ -95,8 +95,37 @@
       </div>
     </header>
 
+    <!-- CREATE & IMPORT WALLET BUTTONS -->
+    <section class="grid grid-cols-2 gap-1.5 mt-2 shrink-0">
+      <button id="btnCreateWallet" type="button" onclick="createNewBitWallet()" class="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[10px] font-extrabold text-amber-300 border border-amber-400/30 truncate">
+        + Create Wallet
+      </button>
+      <button id="btnToggleImportWallet" type="button" onclick="toggleImportWalletBox()" class="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[10px] font-extrabold text-violet-300 border border-violet-400/30 truncate">
+        Import Wallet
+      </button>
+    </section>
+
+    <!-- IMPORT WALLET PANEL (12-WORD PASSPHRASE OR JSON BACKUP) -->
+    <section id="importWalletPanel" class="hidden panel-dark rounded-xl p-2 mt-1.5 shrink-0 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[9.5px] font-bold text-violet-300">Import Wallet (12 Kata / JSON)</span>
+        <button id="btnExportWalletJson" type="button" onclick="exportWalletBackup()" class="mono text-[9px] text-amber-300 hover:underline">
+          Copy JSON
+        </button>
+      </div>
+      <textarea id="inpImportWalletData" rows="2" placeholder="Tempel 12 kata passphrase atau JSON backup wallet..." class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-violet-400 focus:outline-none px-2 py-1 mono text-[9.5px] text-slate-200 resize-none"></textarea>
+      <div class="flex items-center justify-end gap-1.5">
+        <button type="button" onclick="toggleImportWalletBox(false)" class="px-2 py-1 rounded-lg bg-slate-800 text-[9px] mono text-slate-300">
+          Batal
+        </button>
+        <button id="btnConfirmImportWallet" type="button" onclick="importBitWallet()" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-[9.5px] font-extrabold text-white">
+          Pulihkan Wallet
+        </button>
+      </div>
+    </section>
+
     <!-- CENTER BIT LOGO & BALANCE -->
-    <section class="flex flex-col items-center justify-center mt-2.5 shrink-0">
+    <section class="flex flex-col items-center justify-center mt-2 shrink-0">
       <div class="w-[84px] h-[84px] rounded-full flex items-center justify-center">
         <svg class="w-full h-full" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-label="Bit Logo">
           <defs>
@@ -194,6 +223,21 @@
     const BROADCAST_CHANNEL_NAME = "bitcent_consensus_sync_v1";
     const DEFAULT_PEERS = ["http://127.0.0.1:3000"];
 
+    const WORD_LIST = [
+      "amber", "anchor", "atom", "aurora", "beacon", "binary", "block", "bridge",
+      "cipher", "cloud", "cluster", "comet", "crest", "crystal", "delta", "drift",
+      "echo", "ember", "falcon", "flare", "forge", "frost", "galaxy", "genesis",
+      "glacier", "grid", "harbor", "horizon", "hyper", "ion", "kernel", "lance",
+      "ledger", "light", "logic", "lunar", "matrix", "meridian", "meteor", "mineral",
+      "monolith", "nebula", "nexus", "node", "nova", "orbit", "origin", "packet",
+      "peak", "photon", "pilot", "pixel", "plasma", "prism", "proton", "pulse",
+      "quasar", "quest", "radar", "relay", "ridge", "rift", "river", "rocket",
+      "sage", "satoshi", "seed", "shard", "shield", "signal", "solar", "spark",
+      "sphere", "star", "stream", "summit", "sync", "tempo", "terra", "titan",
+      "token", "torch", "trail", "vault", "vector", "vertex", "vortex", "wave",
+      "wind", "zenith", "zephyr", "zero", "zone", "alpha", "beta", "gamma"
+    ];
+
     const encoder = new TextEncoder();
 
     const minerState = {
@@ -203,7 +247,7 @@
       chain: [],
       mempool: [],
       powLogs: [],
-      wallet: null,
+      wallet: null, // { address, passphrase, pubKeyHex, privKeyJwk }
       mining: false,
       hashrate: 0,
       peakHashrate: 0,
@@ -319,20 +363,124 @@
       });
     }
 
+    function generate12WordPassphrase() {
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      const words = [];
+      for (let i = 0; i < 12; i++) {
+        words.push(WORD_LIST[bytes[i] % WORD_LIST.length]);
+      }
+      return words.join(" ");
+    }
+
+    async function deriveKeyPairFromPassphrase(phraseStr) {
+      const cleanPhrase = String(phraseStr || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const seedDigest = await sha256(encoder.encode(`BITCENT-WALLET-SEED-V2|${cleanPhrase}`));
+      const dHex = toHex(seedDigest);
+      const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+      const spki = new Uint8Array(await crypto.subtle.exportKey("spki", kp.publicKey));
+      const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+      const addrHash = await sha256(encoder.encode(`BITCENT-ADDR-V2|${dHex}|${toHex(spki)}`));
+      return {
+        address: "bs:" + toHex(addrHash).slice(0, 38),
+        passphrase: cleanPhrase,
+        pubKeyHex: toHex(spki),
+        privKeyJwk: jwk
+      };
+    }
+
+    async function createNewBitWallet() {
+      const phrase = generate12WordPassphrase();
+      const w = await deriveKeyPairFromPassphrase(phrase);
+      minerState.wallet = w;
+      pushLog(`Wallet baru dibuat: ${w.address}`);
+      pushLog(`12-Word Passphrase: ${w.passphrase}`);
+      await persistMinerSnapshot(false);
+      renderMinerUi();
+    }
+
+    function toggleImportWalletBox(forceState) {
+      const panel = document.getElementById("importWalletPanel");
+      if (!panel) return;
+      const shouldShow = typeof forceState === "boolean" ? forceState : panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !shouldShow);
+    }
+
+    async function exportWalletBackup() {
+      const w = await ensureWalletIdentity();
+      const backupObj = {
+        symbol: "BIT",
+        address: w.address,
+        passphrase: w.passphrase || "",
+        pubKeyHex: w.pubKeyHex,
+        privKeyJwk: w.privKeyJwk
+      };
+      const text = JSON.stringify(backupObj, null, 2);
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          pushLog("JSON backup wallet disalin ke clipboard.");
+        } else {
+          const inp = document.getElementById("inpImportWalletData");
+          if (inp) inp.value = text;
+          pushLog("JSON backup wallet dimuat ke kolom.");
+        }
+      } catch (_) {
+        const inp = document.getElementById("inpImportWalletData");
+        if (inp) inp.value = text;
+        pushLog("JSON backup wallet siap disalin.");
+      }
+      renderMinerUi();
+    }
+
+    async function importBitWallet() {
+      const raw = String(document.getElementById("inpImportWalletData")?.value || "").trim();
+      if (!raw) {
+        pushLog("Masukkan 12 kata passphrase atau JSON backup wallet.");
+        renderMinerUi();
+        return;
+      }
+
+      if (raw.startsWith("{")) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.address && parsed.pubKeyHex && parsed.privKeyJwk) {
+            minerState.wallet = {
+              address: String(parsed.address).trim().toLowerCase(),
+              passphrase: String(parsed.passphrase || ""),
+              pubKeyHex: String(parsed.pubKeyHex),
+              privKeyJwk: parsed.privKeyJwk
+            };
+            pushLog(`Wallet JSON diimpor: ${minerState.wallet.address}`);
+            toggleImportWalletBox(false);
+            await persistMinerSnapshot(false);
+            renderMinerUi();
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const words = raw.toLowerCase().replace(/[^a-z\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+      if (words.length !== 12) {
+        pushLog("Import gagal: gunakan 12 kata passphrase atau JSON wallet yang valid.");
+        renderMinerUi();
+        return;
+      }
+
+      const w = await deriveKeyPairFromPassphrase(words.join(" "));
+      minerState.wallet = w;
+      pushLog(`Wallet dipulihkan dari 12 kata: ${w.address}`);
+      toggleImportWalletBox(false);
+      await persistMinerSnapshot(false);
+      renderMinerUi();
+    }
+
     async function ensureWalletIdentity() {
       if (minerState.wallet && minerState.wallet.address && minerState.wallet.privKeyJwk && minerState.wallet.pubKeyHex) {
         return minerState.wallet;
       }
-      const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-      const spki = new Uint8Array(await crypto.subtle.exportKey("spki", kp.publicKey));
-      const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
-      const hashBytes = await sha256(spki);
-      const addr = "bs:" + toHex(hashBytes).slice(0, 38);
-      minerState.wallet = {
-        address: addr,
-        pubKeyHex: toHex(spki),
-        privKeyJwk: jwk
-      };
+      const phrase = generate12WordPassphrase();
+      minerState.wallet = await deriveKeyPairFromPassphrase(phrase);
       return minerState.wallet;
     }
 
