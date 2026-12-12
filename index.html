@@ -142,7 +142,7 @@
     <!-- TAMPILAN UTAMA BIT MINER -->
     <div id="mainMinerScreen" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden">
       <!-- HEADER -->
-      <header class="flex items-center justify-between gap-2 shrink-0 pb-2 border-b border-slate-800/80">
+      <header class="flex items-center justify-between gap-1.5 shrink-0 pb-2 border-b border-slate-800/80">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="text-sm font-extrabold tracking-tight text-white">Bit Miner</span>
@@ -151,15 +151,21 @@
           <div id="txtWalletAddr" class="mono text-[10px] text-slate-400 truncate">bs:...</div>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="openWelcomeScreen()" class="px-2 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-[9.5px] font-bold text-violet-300 border border-slate-700">
             Wallet
           </button>
-          <span id="badgePeerCount" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          <span id="badgePeerCount" class="mono text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
             0/0 PEER
           </span>
-          <button id="btnSyncPeers" type="button" onclick="syncNetworkAndRender(true)" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 border border-slate-700">
+          <button id="btnSyncPeers" type="button" onclick="syncNetworkAndRender(true)" class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 border border-slate-700">
             Sync
+          </button>
+          <button id="btnSettingsGear" type="button" onclick="toggleSettingsModal()" title="Pengaturan JSON" aria-label="Pengaturan JSON" class="p-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
           </button>
         </div>
       </header>
@@ -247,6 +253,40 @@
         <span id="txtCapInfo">Max: 2,100,000 BIT</span>
       </footer>
     </div>
+
+    <!-- MODAL GERIGI: EXPORT JSON & IMPORT JSON -->
+    <div id="settingsModal" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3.5">
+      <div class="panel-dark w-full rounded-2xl p-3.5 space-y-2.5 border border-slate-700/80">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <span class="text-xs font-extrabold text-white">Pengaturan • Export &amp; Import JSON</span>
+          <button type="button" onclick="toggleSettingsModal()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300">
+            Tutup
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportStateJson()" class="py-2 px-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-[10.5px] font-extrabold text-white">
+            Export JSON
+          </button>
+          <button type="button" onclick="triggerImportJsonFile()" class="py-2 px-2.5 rounded-xl bg-violet-600/90 hover:bg-violet-500 text-[10.5px] font-extrabold text-white">
+            Import JSON
+          </button>
+        </div>
+
+        <input id="inpJsonFile" type="file" accept=".json,application/json" class="hidden" onchange="handleJsonFileSelected(event)" />
+
+        <textarea id="txtJsonTransfer" rows="6" placeholder='JSON snapshot/wallet akan muncul saat Export JSON, atau tempel JSON di sini lalu klik "Terapkan JSON"...' class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none p-2 mono text-[9.5px] text-amber-200 resize-none custom-scroll"></textarea>
+
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="copyJsonTransferText()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 border border-slate-700">
+            Salin JSON
+          </button>
+          <button type="button" onclick="applyPastedJson()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[10px] font-extrabold text-slate-950">
+            Terapkan JSON
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -316,6 +356,138 @@
 
     function toggleWelcomeImportBox() {
       document.getElementById("welcomeImportBox")?.classList.toggle("hidden");
+    }
+
+    function toggleSettingsModal(forceState = null) {
+      const modal = document.getElementById("settingsModal");
+      if (!modal) return;
+      if (typeof forceState === "boolean") {
+        modal.classList.toggle("hidden", !forceState);
+      } else {
+        modal.classList.toggle("hidden");
+      }
+    }
+
+    function buildFullSnapshotObject() {
+      return {
+        chain: minerState.chain,
+        mempool: minerState.mempool,
+        powLogs: minerState.powLogs,
+        wallet: minerState.wallet,
+        hashrate: minerState.hashrate,
+        peakHashrate: minerState.peakHashrate,
+        nodeUrl: minerState.activePeer || minerState.peers[0] || DEFAULT_PEERS[0]
+      };
+    }
+
+    function exportStateJson() {
+      const serialized = JSON.stringify(buildFullSnapshotObject(), null, 2);
+      const box = document.getElementById("txtJsonTransfer");
+      if (box) box.value = serialized;
+
+      try {
+        const blob = new Blob([serialized], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `bit-miner-block${Math.max(0, minerState.chain.length - 1)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+
+      pushLog("Export JSON berhasil disiapkan.");
+      renderMinerUi();
+    }
+
+    function triggerImportJsonFile() {
+      document.getElementById("inpJsonFile")?.click();
+    }
+
+    async function handleJsonFileSelected(ev) {
+      const file = ev?.target?.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const box = document.getElementById("txtJsonTransfer");
+      if (box) box.value = text;
+      await applyJsonString(text);
+      ev.target.value = "";
+    }
+
+    async function copyJsonTransferText() {
+      const box = document.getElementById("txtJsonTransfer");
+      const val = box && box.value ? box.value : JSON.stringify(buildFullSnapshotObject(), null, 2);
+      if (box) box.value = val;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(val);
+        }
+      } catch (_) {}
+      pushLog("JSON disalin.");
+      renderMinerUi();
+    }
+
+    async function applyPastedJson() {
+      const raw = String(document.getElementById("txtJsonTransfer")?.value || "").trim();
+      await applyJsonString(raw);
+    }
+
+    async function applyJsonString(raw) {
+      if (!raw) {
+        pushLog("Import JSON gagal: data kosong.");
+        renderMinerUi();
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+
+        if (parsed && parsed.address && parsed.pubKeyHex && parsed.privKeyJwk && !Array.isArray(parsed.chain)) {
+          minerState.wallet = {
+            address: String(parsed.address).trim().toLowerCase(),
+            passphrase: String(parsed.passphrase || ""),
+            pubKeyHex: String(parsed.pubKeyHex),
+            privKeyJwk: parsed.privKeyJwk
+          };
+          await persistMinerSnapshot(true);
+          renderWelcomeWalletInfo();
+          renderMinerUi();
+          toggleSettingsModal(false);
+          pushLog(`Wallet JSON diimpor: ${minerState.wallet.address}`);
+          renderMinerUi();
+          return;
+        }
+
+        if (Array.isArray(parsed.chain)) {
+          const check = await validateChain(parsed.chain);
+          if (!check.ok) {
+            pushLog(`Import JSON ditolak: rantai tidak valid (${check.reason}).`);
+            renderMinerUi();
+            return;
+          }
+          minerState.mining = false;
+          minerState.chain = parsed.chain;
+          if (Array.isArray(parsed.mempool)) minerState.mempool = parsed.mempool;
+          if (Array.isArray(parsed.powLogs)) minerState.powLogs = parsed.powLogs;
+          if (parsed.wallet && parsed.wallet.address && parsed.wallet.privKeyJwk) {
+            minerState.wallet = parsed.wallet;
+          }
+          minerState.peakHashrate = Number(parsed.peakHashrate) || 0;
+          await persistMinerSnapshot(true);
+          renderWelcomeWalletInfo();
+          renderMinerUi();
+          toggleSettingsModal(false);
+          pushLog(`Import JSON berhasil (Height #${minerState.chain.length - 1}).`);
+          renderMinerUi();
+          return;
+        }
+
+        pushLog("Import JSON gagal: format tidak dikenali.");
+        renderMinerUi();
+      } catch (_) {
+        pushLog("Import JSON gagal: JSON tidak valid.");
+        renderMinerUi();
+      }
     }
 
     function renderWelcomeWalletInfo() {
@@ -805,15 +977,7 @@
     }
 
     async function persistMinerSnapshot(notifyExplorer = true) {
-      const snapshot = {
-        chain: minerState.chain,
-        mempool: minerState.mempool,
-        powLogs: minerState.powLogs,
-        wallet: minerState.wallet,
-        hashrate: minerState.hashrate,
-        peakHashrate: minerState.peakHashrate,
-        nodeUrl: minerState.activePeer || minerState.peers[0] || DEFAULT_PEERS[0]
-      };
+      const snapshot = buildFullSnapshotObject();
       const serialized = JSON.stringify(snapshot);
       try {
         localStorage.setItem(STORAGE_KEY, serialized);
@@ -848,19 +1012,14 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.chain) && (await validateChain(parsed.chain)).ok) {
-            minerState.chain = parsed.chain;
-          }
-          if (Array.isArray(parsed.mempool)) minerState.mempool = parsed.mempool;
-          if (Array.isArray(parsed.powLogs)) minerState.powLogs = parsed.powLogs;
           if (parsed.wallet && parsed.wallet.address) minerState.wallet = parsed.wallet;
-          minerState.peakHashrate = Number(parsed.peakHashrate) || 0;
           if (normalizePeer(parsed.nodeUrl)) peerSet.add(normalizePeer(parsed.nodeUrl));
         }
       } catch (_) {}
 
       minerState.peers = Array.from(peerSet);
       await ensureWalletIdentity();
+      await resetChainToGenesis();
       renderWelcomeWalletInfo();
     }
 
@@ -947,8 +1106,8 @@
       if (badge) {
         badge.textContent = `${onlinePeers}/${minerState.peers.length} PEER`;
         badge.className = onlinePeers > 0
-          ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
-          : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+          ? "mono text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+          : "mono text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
       }
 
       const { balances, minted } = computeBalancesAndMinted(minerState.chain);
