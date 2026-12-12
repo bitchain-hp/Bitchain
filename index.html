@@ -186,7 +186,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span id="txtValidationLabel" class="text-[10px] font-semibold text-amber-300 truncate">Consensus & Validation Active</span>
+            <span id="txtValidationLabel" class="text-[10px] font-semibold text-amber-300 truncate">P2P Full Node & Consensus Active</span>
           </div>
           <div class="flex items-baseline gap-1.5 mt-0.5">
             <span id="valBalanceBit" class="mono text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">0.00000000</span>
@@ -195,7 +195,7 @@
           <div id="valBalanceUnits" class="mono text-[10px] text-slate-400 truncate">≈ 0 Units</div>
         </div>
         <span id="pillTopHashrate" class="mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-          0 H/s • PoW
+          0 H/s • P2P PoW
         </span>
       </div>
 
@@ -232,7 +232,7 @@
 
       <button id="btnCoinPillCaption" type="button" onclick="handleCoinTap()" class="mt-1.5 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 text-xs font-medium text-slate-200 transition">
         <span id="dotCoinStatus" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        <span id="txtCoinCaption">Tap coin to start mining</span>
+        <span id="txtCoinCaption">Tap coin to start P2P mining</span>
       </button>
 
       <div id="statusToast" class="mt-1 mono text-[10px] text-emerald-300 text-center truncate max-w-full min-h-[14px]"></div>
@@ -632,9 +632,6 @@
               <button id="btnScanNodeUrl" type="button" onclick="discoverActiveNodeUrl()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-sky-300">
                 Auto Scan
               </button>
-              <button id="btnResetLocalNode" type="button" onclick="resetChainToGenesisZero()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-rose-300">
-                Reset Block #0
-              </button>
             </div>
           </div>
 
@@ -878,7 +875,6 @@
         setSaveBtn: "Save",
         setSyncNowBtn: "Sync Peers",
         setScanBtn: "Scan Peers",
-        setDefaultLocalBtn: "Reset Block #0",
         setMiningTitleLbl: "Mining Engine Configuration",
         setEngineModeLbl: "PoW Engine",
         setBatchSizeLbl: "Hash Batch / Tick",
@@ -982,7 +978,6 @@
         setSaveBtn: "Simpan",
         setSyncNowBtn: "Sinkron Peer",
         setScanBtn: "Pindai Peer",
-        setDefaultLocalBtn: "Reset Blok #0",
         setMiningTitleLbl: "Konfigurasi Mesin Mining",
         setEngineModeLbl: "Mesin PoW",
         setBatchSizeLbl: "Batch Hash / Tick",
@@ -2609,55 +2604,6 @@
       return saveStorageHardened();
     }
 
-    async function resetChainToGenesisZero() {
-      stopContinuousMining(true, true);
-      for (const k of LEGACY_STORAGE_KEYS) {
-        try { localStorage.removeItem(k); } catch (_) {}
-      }
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(ENC_STORAGE_KEY);
-        localStorage.removeItem(ENC_SALT_KEY);
-      } catch (_) {}
-      await writeToIndexedDb(null);
-
-      const genesis = await makeGenesisBlock();
-      state.chain = [genesis];
-      state.mempool = [];
-      state.hashrate = 0;
-      state.peakHashrate = 0;
-      state.hashrateCurve = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-      state.powLogs = [];
-      state.uptimeSeconds = 0;
-      state.userStoppedMining = false;
-
-      if (state.wallet && state.wallet.address) {
-        const key = String(state.wallet.address).trim().toLowerCase();
-        state.walletsVault[key] = {
-          address: state.wallet.address,
-          phrase: state.wallet.phrase || "",
-          privKeyHex: state.wallet.privKeyHex || "",
-          pubKeyHex: state.wallet.pubKeyHex || "",
-          authType: state.wallet.authType || "passphrase_12",
-          hashrate: 0,
-          peakHashrate: 0,
-          hashrateCurve: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          powLogs: [],
-          uptimeSeconds: 0,
-          isAutoMining: false,
-          isBusyMining: false
-        };
-      }
-
-      try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
-      await saveToStorage();
-      broadcastSyncMessage("chain_reset_genesis", { chain: state.chain });
-      renderDashboard();
-      renderMiniLogBox();
-      setSettingsFeedback("Reset complete: Genesis Block #0 active.", false);
-      setToast("Reset to Block #0 complete.", false);
-    }
-
     async function purgeLegacyKeysOnce() {
       let alreadyInitialized = false;
       try {
@@ -3654,7 +3600,6 @@
       setTextSafe("btnSaveNodeUrl", t.setSaveBtn);
       setTextSafe("btnSyncNodeNow", t.setSyncNowBtn);
       setTextSafe("btnScanNodeUrl", t.setScanBtn);
-      setTextSafe("btnResetLocalNode", t.setDefaultLocalBtn);
       setTextSafe("lblSetMiningTitle", t.setMiningTitleLbl);
       setTextSafe("lblSetEngineMode", t.setEngineModeLbl);
       setTextSafe("lblSetBatchSize", t.setBatchSizeLbl);
@@ -3713,10 +3658,6 @@
       await setBitNodeUrl(raw, false);
       setSettingsFeedback(t.setNodeSaved, false);
       await triggerManualNodeSync();
-    }
-
-    async function resetNodeToLocalhost() {
-      return resetChainToGenesisZero();
     }
 
     async function triggerManualNodeSync() {
@@ -3999,17 +3940,6 @@
           broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
         } else if (msg.type === "chain_request") {
           broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
-        } else if (msg.type === "chain_reset_genesis" && msg.payload && Array.isArray(msg.payload.chain)) {
-          const resetCheck = await verifyChainIntegrityStrict(msg.payload.chain);
-          if (resetCheck.valid && msg.payload.chain.length === 1) {
-            stopContinuousMining(false, false);
-            state.chain = msg.payload.chain;
-            state.mempool = [];
-            await saveToStorage();
-            pushPowLog("Peer broadcast reset to Genesis Block #0.");
-            renderDashboard();
-            renderMiniLogBox();
-          }
         } else if (msg.type === "chain_synced" && msg.payload && Array.isArray(msg.payload.chain)) {
           if (msg.payload.nodeUrl) rememberCandidateNodeUrl(msg.payload.nodeUrl);
           const incomingChain = msg.payload.chain;
