@@ -188,7 +188,7 @@
             <span id="txtAppTitle" class="text-sm font-extrabold tracking-tight text-white truncate">Bit Miner</span>
             <span class="mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30">BIT</span>
           </div>
-          <button id="btnHeaderAddr" type="button" onclick="openWalletModal('welcome')" class="mono text-[10px] text-slate-400 hover:text-sky-300 truncate block max-w-[190px] text-left transition">
+          <button id="btnHeaderAddr" type="button" onclick="openSecurityGateBeforeWallet('welcome', state.modalMode === 'settings')" class="mono text-[10px] text-slate-400 hover:text-sky-300 truncate block max-w-[190px] text-left transition">
             bs:not-connected
           </button>
         </div>
@@ -355,6 +355,91 @@
         </button>
       </div>
 
+      <!-- MODAL VIEW AUTH: EMAIL VERIFICATION + PIN SECURITY GATE -->
+      <div id="modalViewAuth" class="hidden flex-1 flex flex-col justify-between py-1.5 gap-2 overflow-y-auto">
+        <div class="space-y-2 my-auto">
+          <div class="panel-dark rounded-xl p-2.5 border-violet-400/35 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span id="lblAuthSecurityBadge" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                Security Gate • Email & PIN
+              </span>
+              <span id="txtAuthModeTag" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30">
+                NEW USER
+              </span>
+            </div>
+            <p id="txtAuthDesc" class="text-[11px] leading-relaxed text-slate-300">
+              Register or sign in with email + email verification and a minimum 6-character PIN before accessing Create/Import Wallet.
+            </p>
+          </div>
+
+          <div class="panel-dark rounded-xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label id="lblAuthOtpChannel" for="selAuthOtpChannel" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                OTP Delivery Option
+              </label>
+              <select id="selAuthOtpChannel" onchange="onAuthOtpChannelChange()" class="rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1 mono text-[10px] text-amber-200">
+                <option value="local_otp">Instant Local OTP</option>
+                <option value="webhook_api">Custom OTP API / Webhook</option>
+              </select>
+            </div>
+            <div id="authOtpEndpointBox" class="hidden">
+              <input id="inpAuthOtpEndpoint" type="url" inputmode="url" placeholder="https://your-otp-api.example/send-otp" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-1.5 mono text-[10px] text-sky-200" />
+            </div>
+            <label id="lblAuthEmail" for="inpAuthEmail" class="block text-[10px] font-bold uppercase tracking-wider text-sky-300">
+              Email Address
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input id="inpAuthEmail" type="email" inputmode="email" autocomplete="email" placeholder="user@example.com" oninput="onAuthEmailInputChange()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+              <button id="btnSendEmailCode" type="button" onclick="sendAuthEmailVerificationCode()" class="px-2.5 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-[10px] font-extrabold text-sky-200 shrink-0">
+                Verify Email
+              </button>
+            </div>
+            <div id="authEmailVerifyRow" class="pt-1 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <label id="lblAuthEmailCode" for="inpAuthEmailCode" class="block text-[10px] font-semibold text-amber-300">
+                  Email Verification Code
+                </label>
+                <span id="txtAuthCodeHint" class="mono text-[9px] text-emerald-300 truncate"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input id="inpAuthEmailCode" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-1.5 mono text-[11px] text-amber-200" />
+                <button id="btnConfirmEmailCode" type="button" onclick="confirmAuthEmailCode()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[10px] font-extrabold text-emerald-200 shrink-0">
+                  Confirm
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-dark rounded-xl p-2.5 space-y-1.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label id="lblAuthPin" for="inpAuthPin" class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  PIN (Min 6 chars)
+                </label>
+                <input id="inpAuthPin" type="password" inputmode="text" minlength="6" autocomplete="new-password" placeholder="Min 6 chars" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+              </div>
+              <div id="authPinConfirmBox">
+                <label id="lblAuthPinConfirm" for="inpAuthPinConfirm" class="block text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                  Verify PIN
+                </label>
+                <input id="inpAuthPinConfirm" type="password" inputmode="text" minlength="6" autocomplete="new-password" placeholder="Repeat PIN" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+              </div>
+            </div>
+          </div>
+
+          <div id="authFeedbackLine" class="mono text-[10px] text-rose-400 text-center min-h-[14px] break-words"></div>
+        </div>
+
+        <div class="space-y-1.5 shrink-0">
+          <button id="btnSubmitAuthGate" type="button" onclick="submitAuthSecurityGate()" class="amber-cta w-full py-2.5 rounded-xl text-xs font-extrabold">
+            Continue to Wallet
+          </button>
+          <button id="btnCancelAuthGate" type="button" onclick="closeModal()" class="action-tile w-full py-2 rounded-xl text-[11px] font-bold text-slate-200">
+            Continue
+          </button>
+        </div>
+      </div>
+
       <!-- MODAL VIEW A: WALLET WELCOME -->
       <div id="modalViewWelcome" class="hidden flex-1 flex flex-col justify-between py-1.5 overflow-y-auto">
         <div class="flex flex-col items-center text-center my-auto">
@@ -386,10 +471,10 @@
         </div>
 
         <div class="space-y-2 shrink-0">
-          <button id="btnOpenCreateView" type="button" onclick="switchWalletModalView('create')" class="amber-cta w-full py-2.5 rounded-xl text-xs font-extrabold">
+          <button id="btnOpenCreateView" type="button" onclick="requireSecurityGateForWalletAction('create')" class="amber-cta w-full py-2.5 rounded-xl text-xs font-extrabold">
             Create Wallet (12 Words)
           </button>
-          <button id="btnOpenSignInView" type="button" onclick="switchWalletModalView('signin')" class="action-tile w-full py-2.5 rounded-xl text-xs font-bold text-sky-300">
+          <button id="btnOpenSignInView" type="button" onclick="requireSecurityGateForWalletAction('signin')" class="action-tile w-full py-2.5 rounded-xl text-xs font-bold text-sky-300">
             Sign In (12 Words / Private Key)
           </button>
           <button id="btnContinueDashModal" type="button" onclick="closeModal()" class="action-tile w-full py-2 rounded-xl text-[11px] font-bold text-slate-200">
@@ -896,6 +981,45 @@
         doneBtn: "Done",
         noPhraseImported: "(Imported via Private Key — no 12-word phrase)",
         err12Words: "Enter a 12-word passphrase or private key (hex, WIF, PEM, or key).",
+        modalAuthTitle: "Bit Security • Email & PIN",
+        authSecurityBadge: "Security Gate • Email & PIN",
+        authNewUserTag: "NEW USER",
+        authReturningUserTag: "REGISTERED",
+        authVerifiedTag: "VERIFIED",
+        authDescNew: "New user: enter email, verify email code, and set a PIN (min 6 characters) before Create/Import Wallet.",
+        authDescReturning: "Registered email: verify email code & enter your PIN (min 6 characters) to unlock Create/Import Wallet.",
+        authEmailLbl: "Email Address",
+        authSendCodeBtn: "Verify Email",
+        authCodeSentBtn: "Resend",
+        authEmailCodeLbl: "Email Verification Code",
+        authConfirmCodeBtn: "Confirm",
+        authEmailVerifiedOk: "Email verified",
+        authPinLbl: "PIN (Min 6 chars)",
+        authPinConfirmLbl: "Verify PIN",
+        authSubmitBtn: "Continue to Wallet",
+        errAuthEmail: "Enter a valid email address.",
+        errAuthCodeSent: "Verification code sent to %s (Code: %s).",
+        errAuthEmailNotVerified: "Please verify your email code first.",
+        errAuthCodeMismatch: "Invalid email verification code.",
+        errAuthPinMin: "PIN must be at least 6 characters.",
+        errAuthPinMismatch: "PIN and PIN verification do not match.",
+        errAuthPinWrong: "Incorrect PIN for this email.",
+        authGateUnlocked: "Email & PIN verified. Ready for Create/Import Wallet.",
+        authOtpChannelLbl: "OTP Delivery Option",
+        authOtpLocalOpt: "Instant Local OTP",
+        authOtpApiOpt: "Custom OTP API / Webhook",
+        authOtpEndpointPh: "https://your-otp-api.example/send-otp",
+        errAuthOtpEndpoint: "Enter a valid http(s) OTP API URL.",
+        errAuthOtpApiSent: "OTP request sent to %s via API.",
+        errAuthOtpApiFailed: "OTP API unreachable; fallback OTP generated (%s).",
+        authOtpChannelLbl: "Opsi Pengiriman OTP",
+        authOtpLocalOpt: "OTP Lokal Instan",
+        authOtpApiOpt: "API / Webhook OTP Kustom",
+        authOtpEndpointPh: "https://api-otp-anda.contoh/kirim-otp",
+        errAuthOtpEndpoint: "Masukkan URL API OTP http(s) yang valid.",
+        errAuthOtpApiSent: "Permintaan OTP dikirim ke %s lewat API.",
+        errAuthOtpApiFailed: "API OTP gagal dijangkau; OTP lokal dibuat (%s).",
+        recheckAuthBtn: "Email / PIN",
         walletReady: "Wallet active:",
         backupExported: "JSON backup exported.",
         backupImported: "JSON backup imported.",
@@ -1001,6 +1125,31 @@
         doneBtn: "Selesai",
         noPhraseImported: "(Masuk via Private Key — tanpa frasa 12 kata)",
         err12Words: "Masukkan passphrase 12 kata atau private key (hex, WIF, PEM, atau key).",
+        modalAuthTitle: "Keamanan Bit • Email & PIN",
+        authSecurityBadge: "Gerbang Keamanan • Email & PIN",
+        authNewUserTag: "PENGGUNA BARU",
+        authReturningUserTag: "TERDAFTAR",
+        authVerifiedTag: "TERVERIFIKASI",
+        authDescNew: "Pengguna baru: masukkan email, verifikasi kode email, serta buat PIN & verifikasi PIN minimal 6 karakter sebelum Buat/Impor Dompet.",
+        authDescReturning: "Email terdaftar: verifikasi kode email & masukkan PIN (minimal 6 karakter) untuk membuka Buat/Impor Dompet.",
+        authEmailLbl: "Alamat Email",
+        authSendCodeBtn: "Verif Email",
+        authCodeSentBtn: "Kirim Ulang",
+        authEmailCodeLbl: "Kode Verifikasi Email",
+        authConfirmCodeBtn: "Konfirmasi",
+        authEmailVerifiedOk: "Email terverifikasi",
+        authPinLbl: "PIN (Min 6 karakter)",
+        authPinConfirmLbl: "Verifikasi PIN",
+        authSubmitBtn: "Lanjut ke Dompet",
+        errAuthEmail: "Masukkan alamat email yang valid.",
+        errAuthCodeSent: "Kode verifikasi dikirim ke %s (Kode: %s).",
+        errAuthEmailNotVerified: "Silakan verifikasi kode email terlebih dahulu.",
+        errAuthCodeMismatch: "Kode verifikasi email tidak sesuai.",
+        errAuthPinMin: "PIN minimal harus 6 karakter.",
+        errAuthPinMismatch: "PIN dan verifikasi PIN tidak sama.",
+        errAuthPinWrong: "PIN tidak sesuai untuk email ini.",
+        authGateUnlocked: "Email & PIN terverifikasi. Silakan Buat/Impor Dompet.",
+        recheckAuthBtn: "Email / PIN",
         walletReady: "Dompet aktif:",
         backupExported: "Cadangan JSON berhasil diekspor.",
         backupImported: "Cadangan JSON berhasil diimpor.",
@@ -2288,6 +2437,310 @@
       return state.mempool[0];
     }
 
+    const AUTH_ACCOUNTS_STORAGE_KEY = "bit_p2p_auth_accounts_v1";
+    let authSessionState = {
+      targetSubView: "welcome",
+      pendingCode: "",
+      verifiedEmail: "",
+      emailVerified: false,
+      unlocked: false,
+      returnToSettings: false
+    };
+
+    function loadAuthAccountsMap() {
+      try {
+        const raw = localStorage.getItem(AUTH_ACCOUNTS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveAuthAccountsMap(mapObj) {
+      try {
+        localStorage.setItem(AUTH_ACCOUNTS_STORAGE_KEY, JSON.stringify(mapObj || {}));
+      } catch (_) {}
+    }
+
+    function normalizeEmailInput(val) {
+      return String(val || "").trim().toLowerCase();
+    }
+
+    function isValidEmailFormat(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || "").trim());
+    }
+
+    function setAuthFeedback(msg, isErr = false) {
+      const fb = document.getElementById("authFeedbackLine");
+      if (fb) {
+        fb.textContent = msg || "";
+        fb.className = `mono text-[10px] text-center min-h-[14px] break-words ${isErr ? "text-rose-400" : "text-emerald-300"}`;
+      }
+    }
+
+    function syncAuthModeUiForEmail() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const emailInp = document.getElementById("inpAuthEmail");
+      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
+      const accounts = loadAuthAccountsMap();
+      const isExistingUser = Boolean(emailNorm && accounts[emailNorm]);
+      const isVerified = Boolean(authSessionState.emailVerified && authSessionState.verifiedEmail === emailNorm && emailNorm);
+
+      const badge = document.getElementById("txtAuthModeTag");
+      if (badge) {
+        if (isVerified) {
+          badge.textContent = t.authVerifiedTag;
+          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35";
+        } else if (isExistingUser) {
+          badge.textContent = t.authReturningUserTag;
+          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/35";
+        } else {
+          badge.textContent = t.authNewUserTag;
+          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30";
+        }
+      }
+
+      setTextSafe("txtAuthDesc", isExistingUser ? t.authDescReturning : t.authDescNew);
+      const confirmBox = document.getElementById("authPinConfirmBox");
+      if (confirmBox) {
+        confirmBox.classList.toggle("hidden", isExistingUser);
+      }
+      const sendBtn = document.getElementById("btnSendEmailCode");
+      if (sendBtn) {
+        sendBtn.textContent = authSessionState.pendingCode ? t.authCodeSentBtn : t.authSendCodeBtn;
+      }
+    }
+
+    function onAuthEmailInputChange() {
+      const emailInp = document.getElementById("inpAuthEmail");
+      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
+      if (emailNorm !== authSessionState.verifiedEmail) {
+        authSessionState.emailVerified = false;
+      }
+      syncAuthModeUiForEmail();
+    }
+
+    const AUTH_OTP_PREFS_KEY = "bit_p2p_auth_otp_prefs_v1";
+
+    function loadAuthOtpPrefs() {
+      try {
+        const raw = localStorage.getItem(AUTH_OTP_PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === "object") {
+          return {
+            channel: parsed.channel === "webhook_api" ? "webhook_api" : "local_otp",
+            endpoint: typeof parsed.endpoint === "string" ? parsed.endpoint : ""
+          };
+        }
+      } catch (_) {}
+      return { channel: "local_otp", endpoint: "" };
+    }
+
+    function saveAuthOtpPrefs(channel, endpoint) {
+      try {
+        localStorage.setItem(AUTH_OTP_PREFS_KEY, JSON.stringify({
+          channel: channel === "webhook_api" ? "webhook_api" : "local_otp",
+          endpoint: String(endpoint || "").trim()
+        }));
+      } catch (_) {}
+    }
+
+    function onAuthOtpChannelChange() {
+      const sel = document.getElementById("selAuthOtpChannel");
+      const epBox = document.getElementById("authOtpEndpointBox");
+      const epInp = document.getElementById("inpAuthOtpEndpoint");
+      const channel = sel ? sel.value : "local_otp";
+      const prefs = loadAuthOtpPrefs();
+      if (epInp && !epInp.value && prefs.endpoint) {
+        epInp.value = prefs.endpoint;
+      }
+      if (epBox) {
+        epBox.classList.toggle("hidden", channel !== "webhook_api");
+      }
+      saveAuthOtpPrefs(channel, epInp ? epInp.value : "");
+    }
+
+    async function sendAuthEmailVerificationCode() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const emailInp = document.getElementById("inpAuthEmail");
+      const sel = document.getElementById("selAuthOtpChannel");
+      const epInp = document.getElementById("inpAuthOtpEndpoint");
+      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
+      if (!isValidEmailFormat(emailNorm)) {
+        setAuthFeedback(t.errAuthEmail, true);
+        return;
+      }
+
+      const channel = sel ? sel.value : "local_otp";
+      const endpoint = epInp ? String(epInp.value || "").trim() : "";
+      saveAuthOtpPrefs(channel, endpoint);
+
+      const rnd = new Uint32Array(1);
+      crypto.getRandomValues(rnd);
+      const code = String(100000 + (rnd[0] % 900000));
+      authSessionState.pendingCode = code;
+      authSessionState.verifiedEmail = "";
+      authSessionState.emailVerified = false;
+      const codeInp = document.getElementById("inpAuthEmailCode");
+
+      if (channel === "webhook_api") {
+        if (!/^https?:\/\//i.test(endpoint)) {
+          setAuthFeedback(t.errAuthOtpEndpoint, true);
+          return;
+        }
+        try {
+          const resp = await fetchWithTimeout(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: emailNorm, otp: code, purpose: "bit_wallet_auth" })
+          }, 3000);
+          if (resp && resp.ok) {
+            if (codeInp) {
+              codeInp.value = "";
+              codeInp.focus();
+            }
+            setTextSafe("txtAuthCodeHint", "API OTP SENT");
+            syncAuthModeUiForEmail();
+            setAuthFeedback(t.errAuthOtpApiSent.replace("%s", emailNorm), false);
+            return;
+          }
+        } catch (_) {}
+        if (codeInp) {
+          codeInp.value = code;
+          codeInp.focus();
+        }
+        setTextSafe("txtAuthCodeHint", `OTP: ${code}`);
+        syncAuthModeUiForEmail();
+        setAuthFeedback(t.errAuthOtpApiFailed.replace("%s", code), false);
+        return;
+      }
+
+      if (codeInp) {
+        codeInp.value = code;
+        codeInp.focus();
+      }
+      setTextSafe("txtAuthCodeHint", `OTP: ${code}`);
+      syncAuthModeUiForEmail();
+      setAuthFeedback(t.errAuthCodeSent.replace("%s", emailNorm).replace("%s", code), false);
+    }
+
+    function confirmAuthEmailCode() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const emailInp = document.getElementById("inpAuthEmail");
+      const codeInp = document.getElementById("inpAuthEmailCode");
+      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
+      const enteredCode = String(codeInp ? codeInp.value : "").trim();
+
+      if (!isValidEmailFormat(emailNorm)) {
+        setAuthFeedback(t.errAuthEmail, true);
+        return;
+      }
+      if (!authSessionState.pendingCode) {
+        sendAuthEmailVerificationCode();
+        return;
+      }
+      if (!enteredCode || enteredCode !== authSessionState.pendingCode) {
+        setAuthFeedback(t.errAuthCodeMismatch, true);
+        return;
+      }
+      authSessionState.emailVerified = true;
+      authSessionState.verifiedEmail = emailNorm;
+      setTextSafe("txtAuthCodeHint", `${t.authEmailVerifiedOk} ✓`);
+      syncAuthModeUiForEmail();
+      setAuthFeedback(`${t.authEmailVerifiedOk}: ${emailNorm}`, false);
+    }
+
+    async function submitAuthSecurityGate() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const emailInp = document.getElementById("inpAuthEmail");
+      const codeInp = document.getElementById("inpAuthEmailCode");
+      const pinInp = document.getElementById("inpAuthPin");
+      const pinConfirmInp = document.getElementById("inpAuthPinConfirm");
+
+      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
+      const enteredCode = String(codeInp ? codeInp.value : "").trim();
+      const pinVal = String(pinInp ? pinInp.value : "");
+      const pinConfirmVal = String(pinConfirmInp ? pinConfirmInp.value : "");
+
+      if (!isValidEmailFormat(emailNorm)) {
+        setAuthFeedback(t.errAuthEmail, true);
+        return;
+      }
+
+      if (!authSessionState.emailVerified || authSessionState.verifiedEmail !== emailNorm) {
+        if (authSessionState.pendingCode && enteredCode && enteredCode === authSessionState.pendingCode) {
+          authSessionState.emailVerified = true;
+          authSessionState.verifiedEmail = emailNorm;
+        } else {
+          setAuthFeedback(t.errAuthEmailNotVerified, true);
+          return;
+        }
+      }
+
+      if (pinVal.length < 6) {
+        setAuthFeedback(t.errAuthPinMin, true);
+        return;
+      }
+
+      const accounts = loadAuthAccountsMap();
+      const existing = accounts[emailNorm];
+      const pinHash = await pbkdf2Hex(pinVal, `BIT_AUTH_PIN_V1:${emailNorm}`, 100000, 32);
+
+      if (existing) {
+        if (existing.pinHash !== pinHash) {
+          setAuthFeedback(t.errAuthPinWrong, true);
+          return;
+        }
+      } else {
+        if (pinConfirmVal.length < 6) {
+          setAuthFeedback(t.errAuthPinMin, true);
+          return;
+        }
+        if (pinVal !== pinConfirmVal) {
+          setAuthFeedback(t.errAuthPinMismatch, true);
+          return;
+        }
+        accounts[emailNorm] = {
+          email: emailNorm,
+          pinHash,
+          verifiedAt: Date.now()
+        };
+        saveAuthAccountsMap(accounts);
+      }
+
+      authSessionState.unlocked = true;
+      if (pinInp) pinInp.value = "";
+      if (pinConfirmInp) pinConfirmInp.value = "";
+      setAuthFeedback("", false);
+
+      const target = authSessionState.targetSubView || "welcome";
+      const fromSettings = authSessionState.returnToSettings;
+      authSessionState.returnToSettings = false;
+      if (fromSettings) {
+        openSettingsModal();
+        setSettingsFeedback(t.authGateUnlocked, false);
+      } else {
+        switchWalletModalView(target);
+      }
+    }
+
+    function openSecurityGateBeforeWallet(targetSubView = "welcome", fromSettings = false) {
+      authSessionState.targetSubView = targetSubView || "welcome";
+      authSessionState.returnToSettings = Boolean(fromSettings);
+      state.modalMode = "auth";
+      document.getElementById("modalBackdrop").classList.remove("hidden");
+      switchWalletModalView("auth");
+    }
+
+    function requireSecurityGateForWalletAction(targetSubView = "welcome") {
+      if (authSessionState.unlocked && authSessionState.emailVerified) {
+        switchWalletModalView(targetSubView);
+        return;
+      }
+      openSecurityGateBeforeWallet(targetSubView, false);
+    }
+
     let autoMineTimer = null;
     let uptimeTicker = null;
     let nodeSyncTicker = null;
@@ -3496,8 +3949,13 @@
 
     function switchWalletModalView(subView) {
       const t = STRINGS[state.lang];
-      document.getElementById("modalTitle").textContent = subView === "details" ? t.walletDetailsTitle : t.modalWalletTitle;
+      document.getElementById("modalTitle").textContent =
+        subView === "auth"
+          ? t.modalAuthTitle
+          : (subView === "details" ? t.walletDetailsTitle : t.modalWalletTitle);
 
+      const authEl = document.getElementById("modalViewAuth");
+      if (authEl) authEl.classList.toggle("hidden", subView !== "auth");
       document.getElementById("modalViewWelcome").classList.toggle("hidden", subView !== "welcome");
       document.getElementById("modalViewWalletDetails").classList.toggle("hidden", subView !== "details");
       document.getElementById("modalViewCreate").classList.toggle("hidden", subView !== "create");
@@ -3506,6 +3964,31 @@
       document.getElementById("modalViewSend").classList.add("hidden");
       document.getElementById("modalViewAbout").classList.add("hidden");
       const setEl = document.getElementById("modalViewSettings"); if (setEl) setEl.classList.add("hidden");
+
+      setTextSafe("lblAuthSecurityBadge", t.authSecurityBadge);
+      setTextSafe("lblAuthEmail", t.authEmailLbl);
+      setTextSafe("btnConfirmEmailCode", t.authConfirmCodeBtn);
+      setTextSafe("lblAuthEmailCode", t.authEmailCodeLbl);
+      setTextSafe("lblAuthPin", t.authPinLbl);
+      setTextSafe("lblAuthPinConfirm", t.authPinConfirmLbl);
+      setTextSafe("btnSubmitAuthGate", t.authSubmitBtn);
+      setTextSafe("btnCancelAuthGate", t.continueBtn);
+      setTextSafe("lblAuthOtpChannel", t.authOtpChannelLbl);
+      const selOtp = document.getElementById("selAuthOtpChannel");
+      const epInp = document.getElementById("inpAuthOtpEndpoint");
+      if (epInp) epInp.placeholder = t.authOtpEndpointPh;
+      if (selOtp && selOtp.options.length >= 2) {
+        selOtp.options[0].text = t.authOtpLocalOpt;
+        selOtp.options[1].text = t.authOtpApiOpt;
+      }
+      if (subView === "auth") {
+        const otpPrefs = loadAuthOtpPrefs();
+        if (selOtp) selOtp.value = otpPrefs.channel;
+        if (epInp && !epInp.value && otpPrefs.endpoint) epInp.value = otpPrefs.endpoint;
+        onAuthOtpChannelChange();
+        syncAuthModeUiForEmail();
+        setAuthFeedback("", false);
+      }
 
       setTextSafe("txtWalletDetailsHint", t.walletDetailsHint);
       setTextSafe("lblDetailPhrase", t.detailPhraseLbl);
@@ -3657,6 +4140,7 @@
       document.getElementById("modalBackdrop").classList.remove("hidden");
       document.getElementById("modalTitle").textContent = t.modalHistoryTitle;
 
+      const _authV = document.getElementById("modalViewAuth"); if (_authV) _authV.classList.add("hidden");
       document.getElementById("modalViewWelcome").classList.add("hidden");
       document.getElementById("modalViewWalletDetails").classList.add("hidden");
       document.getElementById("modalViewCreate").classList.add("hidden");
@@ -3707,6 +4191,7 @@
       document.getElementById("modalBackdrop").classList.remove("hidden");
       document.getElementById("modalTitle").textContent = t.modalSendTitle;
 
+      const _authV = document.getElementById("modalViewAuth"); if (_authV) _authV.classList.add("hidden");
       document.getElementById("modalViewWelcome").classList.add("hidden");
       document.getElementById("modalViewWalletDetails").classList.add("hidden");
       document.getElementById("modalViewCreate").classList.add("hidden");
@@ -3738,6 +4223,7 @@
       document.getElementById("modalBackdrop").classList.remove("hidden");
       document.getElementById("modalTitle").textContent = t.modalAboutTitle;
 
+      const _authV = document.getElementById("modalViewAuth"); if (_authV) _authV.classList.add("hidden");
       document.getElementById("modalViewWelcome").classList.add("hidden");
       document.getElementById("modalViewWalletDetails").classList.add("hidden");
       document.getElementById("modalViewCreate").classList.add("hidden");
@@ -3768,6 +4254,7 @@
       document.getElementById("modalBackdrop").classList.remove("hidden");
       document.getElementById("modalTitle").textContent = t.modalSettingsTitle;
 
+      const _authV = document.getElementById("modalViewAuth"); if (_authV) _authV.classList.add("hidden");
       document.getElementById("modalViewWelcome").classList.add("hidden");
       document.getElementById("modalViewWalletDetails").classList.add("hidden");
       document.getElementById("modalViewCreate").classList.add("hidden");
@@ -4004,6 +4491,8 @@
         openSendModal();
       } else if (state.modalMode === "about") {
         openAboutCoinModal();
+      } else if (state.modalMode === "auth") {
+        switchWalletModalView("auth");
       } else if (state.modalMode === "settings") {
         openSettingsModal();
       }
@@ -4195,7 +4684,7 @@
       emitMinerHeartbeat();
       renderDashboard();
       renderMiniLogBox();
-      openWalletModal("welcome");
+      openSecurityGateBeforeWallet("welcome", false);
 
       window.addEventListener("offline", () => {
         remoteNodeStats.connected = false;
