@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Bit (BIT) Miner • Consensus Node</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -1752,14 +1752,6 @@
       return `${neg ? "-" : ""}${whole.toString()}.${frac}`;
     }
 
-    function formatCompactBitFromUnits(unitsBigInt) {
-      const neg = unitsBigInt < 0n;
-      const abs = neg ? -unitsBigInt : unitsBigInt;
-      const whole = abs / UNITS_PER_BIT;
-      const fracStr = (abs % UNITS_PER_BIT).toString().padStart(8, "0").replace(/0+$/, "");
-      return `${neg ? "-" : ""}${whole.toString()}${fracStr ? "." + fracStr : ""}`;
-    }
-
     function parseBitInputToUnits(inputStr) {
       const s = String(inputStr || "").trim();
       if (!/^\d+(\.\d{1,8})?$/.test(s)) return null;
@@ -2334,34 +2326,6 @@
       return true;
     }
 
-    function reconcileMempoolAfterChainUpdate() {
-      pruneMempoolAgainstChain();
-      if (!Array.isArray(state.mempool) || state.mempool.length === 0) {
-        state.mempool = [];
-        return;
-      }
-      const reservedBySender = new Map();
-      const kept = [];
-      for (const tx of state.mempool) {
-        if (!tx || typeof tx !== "object") continue;
-        const txFrom = String(tx.from || "").trim().toLowerCase();
-        const txTo = String(tx.to || "").trim().toLowerCase();
-        const amt = BigInt(tx.amountUnits || "0");
-        const fee = BigInt(tx.feeUnits || "0");
-        if (!txFrom || !txTo || txFrom === txTo || amt < 1n || fee < MIN_FEE_UNITS || fee > MAX_FEE_UNITS) {
-          continue;
-        }
-        const avail = getBalanceUnits(txFrom);
-        const alreadyReserved = reservedBySender.get(txFrom) || 0n;
-        const need = amt + fee + alreadyReserved;
-        if (avail >= need) {
-          reservedBySender.set(txFrom, alreadyReserved + amt + fee);
-          kept.push(tx);
-        }
-      }
-      state.mempool = kept;
-    }
-
     async function syncWithRemoteNode(notifyManualStartWarning = false) {
       const t = STRINGS[state.lang] || STRINGS.en;
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -2377,7 +2341,6 @@
       remoteNodeStats.connected = true;
       broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
 
-      let chainChanged = false;
       const peerUrls = getCandidateNodeUrls();
       for (const baseUrl of peerUrls) {
         try {
@@ -2406,7 +2369,6 @@
               if (remoteWork > localWork || (remoteWork === localWork && remoteChain.length > state.chain.length)) {
                 state.chain = remoteChain;
                 invalidateLedgerCache();
-                chainChanged = true;
                 broadcastSyncMessage("chain_synced", { chain: state.chain });
               } else if (state.chain.length > remoteChain.length) {
                 for (let i = remoteChain.length; i < state.chain.length; i++) {
@@ -2429,11 +2391,7 @@
         } catch (_) {}
       }
 
-      if (chainChanged) {
-        reconcileMempoolAfterChainUpdate();
-      } else {
-        pruneMempoolAgainstChain();
-      }
+      pruneMempoolAgainstChain();
       await saveToStorage();
 
       if (notifyManualStartWarning) {
@@ -2466,16 +2424,16 @@
             }, 2000);
           }
           if (res && res.ok) {
-            return await res.json().catch(() => ({ ok: true, remoteAccepted: true }));
+            return await res.json().catch(() => ({ ok: true }));
           }
         } catch (_) {}
       }
-      return { ok: true, remoteAccepted: false, p2pMesh: true };
+      return { ok: true, p2pMesh: true };
     }
 
     async function pushBlockToRemoteNode(blockObj) {
       const peerUrls = getCandidateNodeUrls();
-      if (!peerUrls.length) return { ok: true, remoteAccepted: false, p2pMesh: true };
+      if (!peerUrls.length) return { ok: true, p2pMesh: true };
       let anyOk = false;
       for (const baseUrl of peerUrls) {
         try {
@@ -2503,7 +2461,7 @@
           }
         } catch (_) {}
       }
-      return { ok: true, remoteAccepted: anyOk, p2pMesh: true };
+      return { ok: anyOk || true, p2pMesh: true };
     }
 
     function broadcastSyncMessage(msgType, payload = {}) {
@@ -2613,15 +2571,6 @@
     let lastLiveHashrate = 0;
     let lastCopiedStamp = 0;
     let lastCopiedValue = "";
-    let lastDashboardRenderMs = 0;
-
-    function renderDashboardThrottled(minIntervalMs = 120) {
-      const now = performance.now();
-      if (now - lastDashboardRenderMs >= minIntervalMs) {
-        lastDashboardRenderMs = now;
-        renderDashboard();
-      }
-    }
 
     function ensureWalletVaultEntry(walletObj) {
       if (!walletObj || !walletObj.address) return null;
@@ -2884,7 +2833,7 @@
           const dt = Math.max(0.05, (performance.now() - t0) / 1000);
           recordHashrateSample(totalCount / dt);
           pushPowLog(`Scanning Block #${nextIndex} (Diff ${difficultyVal} • Active Miners: ${minersCount}) • nonce=${nonce.toLocaleString()} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
-          renderDashboardThrottled(140);
+          renderDashboard();
           if (state.modalMode === "history") {
             renderHistoryLogAndCurve();
           }
@@ -2967,7 +2916,7 @@
             hashrate: 0,
             peakHashrate: Number(v.peakHashrate) || 0,
             hashrateCurve: Array.isArray(v.hashrateCurve) ? v.hashrateCurve.slice(-16) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            powLogs: Array.isArray(v.powLogs) ? v.powLogs.slice(compact ? -8 : -25) : [],
+            powLogs: Array.isArray(v.powLogs) ? v.powLogs.slice(-25) : [],
             uptimeSeconds: Number(v.uptimeSeconds) || 0,
             isAutoMining: false,
             isBusyMining: false
@@ -2987,7 +2936,7 @@
         hashrate: 0,
         peakHashrate: Number(state.peakHashrate) || 0,
         hashrateCurve: Array.isArray(state.hashrateCurve) ? state.hashrateCurve.slice(-20) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        powLogs: Array.isArray(state.powLogs) ? state.powLogs.slice(compact ? -12 : -40) : [],
+        powLogs: Array.isArray(state.powLogs) ? state.powLogs.slice(-40) : [],
         uptimeSeconds: Number(state.uptimeSeconds) || 0,
         miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false })
       });
@@ -3193,8 +3142,7 @@
         if (bestNorm.walletsVault) state.walletsVault = bestNorm.walletsVault;
         state.chain = bestNorm.chain && bestNorm.chain.length > 0 ? bestNorm.chain : [genesis];
         state.mempool = Array.isArray(bestNorm.mempool) ? bestNorm.mempool : [];
-        invalidateLedgerCache();
-        reconcileMempoolAfterChainUpdate();
+        pruneMempoolAgainstChain();
         state.hashrate = 0;
         state.peakHashrate = bestNorm.peakHashrate || 0;
         state.hashrateCurve = bestNorm.hashrateCurve;
@@ -3294,7 +3242,7 @@
           if (Array.isArray(norm.mempool)) {
             state.mempool = norm.mempool;
           }
-          reconcileMempoolAfterChainUpdate();
+          pruneMempoolAgainstChain();
 
           if (norm.wallet && norm.wallet.address) {
             state.wallet = norm.wallet;
@@ -3377,7 +3325,7 @@
 
       const mintedUnits = getTotalMintedUnits();
       const nextRewardUnits = calculateBlockRewardUnits(state.chain.length, mintedUnits);
-      const nextRewardBitClean = formatCompactBitFromUnits(nextRewardUnits);
+      const nextRewardBitClean = (Number(nextRewardUnits) / 100_000_000).toString();
       setTextSafe("pillRewardInfo", `+${nextRewardBitClean} BIT / 2100`);
 
       const dot = document.getElementById("dotCoinStatus");
@@ -3583,7 +3531,7 @@
           if (m.type === "tick") {
             recordHashrateSample(m.hashrate);
             pushPowLog(`Hashing #${nextIndex} (Diff ${dynamicDiff} • ${activeMiners}M) • nonce=${Number(m.nonce || 0).toLocaleString()} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
-            renderDashboardThrottled(140);
+            renderDashboard();
             if (state.modalMode === "history") {
               renderHistoryLogAndCurve();
             }
@@ -4366,6 +4314,9 @@
           }, 1300);
         }
       } else {
+        try {
+          window.prompt(`${t.copy} (${t.detailAddressLbl}):`, rawText);
+        } catch (_) {}
         setToast(t.highlightCopyHint, true);
       }
     }
@@ -4398,7 +4349,7 @@
             if (check.valid) {
               state.chain = incomingChain;
               invalidateLedgerCache();
-              reconcileMempoolAfterChainUpdate();
+              pruneMempoolAgainstChain();
               await saveToStorage();
               pushPowLog(`Adopted higher-work P2P chain up to Block #${state.chain.length - 1}.`);
               renderDashboard();
@@ -4416,7 +4367,7 @@
             if (check.valid) {
               state.chain = trial;
               invalidateLedgerCache();
-              reconcileMempoolAfterChainUpdate();
+              pruneMempoolAgainstChain();
               await saveToStorage();
               pushPowLog(`Synced Block #${blk.index} from P2P peer.`);
               renderDashboard();
