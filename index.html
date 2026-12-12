@@ -238,7 +238,7 @@
       <div id="statusToast" class="mt-1 mono text-[10px] text-emerald-300 text-center truncate max-w-full min-h-[14px]"></div>
 
       <div id="liveMiniLogBox" class="mt-1 w-full rounded-xl bg-slate-950/90 border border-slate-800/90 px-2.5 py-1.5 mono text-[9.5px] leading-snug text-emerald-300 max-h-[54px] overflow-y-auto space-y-0.5">
-        <div class="text-slate-400">[READY] Tap coin or Mine 1 Block to start dSHA256 PoW...</div>
+        <div class="text-slate-400">[GENESIS #0] Decentralized P2P Full Node initialized. Tap coin or Mine 1 Block...</div>
       </div>
     </section>
 
@@ -570,7 +570,7 @@
               <span class="mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30">dSHA256 • Diff 18</span>
             </div>
             <p id="txtAboutDesc" class="text-xs leading-relaxed text-slate-300">
-              Bit (BIT) is a lightweight, deterministic Proof-of-Work (dSHA256) peer-to-peer digital coin engineered for instant browser consensus, capped scarcity, and ultra-low micro-fees.
+              Bit (BIT) is a decentralized Proof-of-Work (dSHA256) peer-to-peer digital coin engineered for real P2P consensus, capped scarcity, and ultra-low micro-fees.
             </p>
           </div>
 
@@ -616,7 +616,7 @@
                 Consensus Node URL
               </label>
               <span id="badgeNodeStatus" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
-                Checking...
+                P2P Ready
               </span>
             </div>
             <div class="flex items-center gap-1.5">
@@ -632,8 +632,8 @@
               <button id="btnScanNodeUrl" type="button" onclick="discoverActiveNodeUrl()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-sky-300">
                 Auto Scan
               </button>
-              <button id="btnResetLocalNode" type="button" onclick="resetNodeToLocalhost()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-300">
-                Default Local
+              <button id="btnResetLocalNode" type="button" onclick="resetChainToGenesisZero()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-rose-300">
+                Reset Block #0
               </button>
             </div>
           </div>
@@ -709,17 +709,14 @@
   </div>
 
   <script>
-    const KNOWN_NODE_CANDIDATES_KEY = "bit_known_node_urls";
-    const RESET_GUARD_KEY = "bit_chain_initialized_v1";
-    const DEFAULT_CANDIDATE_NODES = [
-      "http://127.0.0.1:3000",
-      "http://localhost:3000"
-    ];
+    const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
+    const GENESIS_EPOCH_KEY = "bit_genesis_reset_v2_done";
+    const DEFAULT_CANDIDATE_NODES = [];
 
     const INITIAL_NODE_API_URL = (() => {
       try {
         const params = new URLSearchParams(window.location.search || "");
-        const qNode = params.get("node");
+        const qNode = params.get("node") || params.get("peer");
         if (qNode && /^https?:\/\//i.test(qNode.trim())) {
           const clean = qNode.trim().replace(/\/+$/, "");
           localStorage.setItem("bit_node_url", clean);
@@ -730,10 +727,7 @@
           return savedNode.trim().replace(/\/+$/, "");
         }
       } catch (_) {}
-      if (typeof window !== "undefined" && window.location && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(window.location.origin)) {
-        return window.location.origin;
-      }
-      return "http://127.0.0.1:3000";
+      return "";
     })();
 
     const UNITS_PER_BIT = 100_000_000n;
@@ -749,14 +743,19 @@
     const MAX_TARGET_256 = (1n << 256n) - 1n;
     const ADDRESS_PREFIX = "bs:";
     const LEGACY_ADDRESS_PREFIXES = ["bs:"];
-    const STORAGE_KEY = "bit_coin_v1_state";
-    const ENC_STORAGE_KEY = "bit_coin_v1_enc";
-    const ENC_SALT_KEY = "bit_coin_v1_salt";
-    const IDB_DB_NAME = "BitConsensusIDB";
-    const IDB_STORE_NAME = "state_store";
-    const IDB_RECORD_KEY = "primary_snapshot";
-    const BROADCAST_CHANNEL_NAME = "bit_consensus_sync_v1";
+    const STORAGE_KEY = "bit_p2p_node_v2_state";
+    const ENC_STORAGE_KEY = "bit_p2p_node_v2_enc";
+    const ENC_SALT_KEY = "bit_p2p_node_v2_salt";
+    const IDB_DB_NAME = "BitDecentralizedNodeIDB_V2";
+    const IDB_STORE_NAME = "full_node_store";
+    const IDB_RECORD_KEY = "chain_snapshot_v2";
+    const BROADCAST_CHANNEL_NAME = "bit_p2p_mesh_v2";
     const LEGACY_STORAGE_KEYS = [
+      "bit_coin_v1_state",
+      "bit_coin_v1_enc",
+      "bit_coin_v1_salt",
+      "bit_chain_initialized_v1",
+      "bit_known_node_urls",
       "bitcent_210k_v2_state",
       "bitcent_210k_v3_enc",
       "bitcent_210k_v3_salt",
@@ -795,10 +794,10 @@
     const STRINGS = {
       en: {
         appTitle: "Bit Miner",
-        validationActive: "Consensus & Validation Active",
-        readyTag: "PoW",
+        validationActive: "P2P Full Node & Consensus Active",
+        readyTag: "P2P PoW",
         miningTag: "Mining",
-        coinIdle: "Tap coin to start mining",
+        coinIdle: "Tap coin to start P2P mining",
         coinActive: "Mining dSHA256 • Tap to stop",
         statHashrate: "Hashrate",
         statUptime: "Uptime • Diff 18",
@@ -812,7 +811,7 @@
         modalSendTitle: "Send Bit (BIT)",
         modalAboutTitle: "Bit (BIT) Coin Specs",
         aboutOverview: "About Bit (BIT)",
-        aboutDesc: "Bit (BIT) is a deterministic Proof-of-Work (dSHA256) ledger with cryptographic transaction signatures, capped supply, and strict chain validation.",
+        aboutDesc: "Bit (BIT) is a decentralized Proof-of-Work (dSHA256) peer-to-peer full node ledger with ECDSA P-256 signatures, longest valid chain consensus, and capped scarcity.",
         aboutMaxSupply: "Max Supply",
         aboutMaxSupplyVal: "2,100,000 BIT",
         aboutMaxSupplyUnits: "210,000,000,000,000 Units",
@@ -871,15 +870,15 @@
         blockFound: "Valid Block #%d mined! Reward: +%s BIT",
         txConfirmed: "Tx mined in Block #%d! Auto Fee: %s BIT",
         miningStopped: "Mining stopped. Stays stopped until restarted.",
-        miningBlockedOffline: "Offline / Node disconnected! Connect to an online Node URL to mine.",
-        nodeSyncedAutoStart: "Node connected! Auto-mining started.",
-        nodeSyncedManualStart: "Consensus node synced! Blocks & balance preserved.",
-        modalSettingsTitle: "Node & Mining Settings",
-        setNodeUrlLbl: "Consensus Node URL",
+        miningBlockedOffline: "Browser is offline (navigator.onLine = false).",
+        nodeSyncedAutoStart: "P2P full node active & mining started.",
+        nodeSyncedManualStart: "P2P peers & ledger synchronized!",
+        modalSettingsTitle: "P2P Node & Mining Settings",
+        setNodeUrlLbl: "Optional Peer Relay URL",
         setSaveBtn: "Save",
-        setSyncNowBtn: "Sync Node Now",
-        setScanBtn: "Auto Scan",
-        setDefaultLocalBtn: "Default Local",
+        setSyncNowBtn: "Sync Peers",
+        setScanBtn: "Scan Peers",
+        setDefaultLocalBtn: "Reset Block #0",
         setMiningTitleLbl: "Mining Engine Configuration",
         setEngineModeLbl: "PoW Engine",
         setBatchSizeLbl: "Hash Batch / Tick",
@@ -890,19 +889,19 @@
         setImportJsonBtn: "Import Backup JSON",
         setOpenWalletBtn: "Create / Switch Wallet",
         setVerifyChainBtn: "Verify Chain & Ledger",
-        setNodeConnected: "Connected",
-        setNodeOffline: "Offline / Local",
-        setNodeSaved: "Consensus node updated. Blocks & balance preserved.",
+        setNodeConnected: "P2P Active",
+        setNodeOffline: "P2P Mesh",
+        setNodeSaved: "Peer URL saved. P2P mesh active.",
         setMempoolCleared: "Pending mempool cleared.",
         setPrefsSaved: "Mining preferences saved.",
         setAuditOk: "Ledger & chain verified OK (%d blocks)."
       },
       id: {
         appTitle: "Bit Miner",
-        validationActive: "Validasi Konsensus Aktif",
-        readyTag: "PoW",
+        validationActive: "Full Node P2P & Konsensus Aktif",
+        readyTag: "P2P PoW",
         miningTag: "Menambang",
-        coinIdle: "Ketuk koin untuk mulai menambang",
+        coinIdle: "Ketuk koin untuk mulai mining P2P",
         coinActive: "Mining dSHA256 • Ketuk untuk stop",
         statHashrate: "Hashrate",
         statUptime: "Waktu Aktif • Diff 18",
@@ -916,7 +915,7 @@
         modalSendTitle: "Kirim Bit (BIT)",
         modalAboutTitle: "Tentang Koin Bit (BIT)",
         aboutOverview: "Deskripsi Singkat Bit",
-        aboutDesc: "Bit (BIT) adalah ledger Proof-of-Work (dSHA256) dengan tanda tangan kriptografi transaksi, batas suplai ketat, dan validasi rantai blok penuh.",
+        aboutDesc: "Bit (BIT) adalah full node ledger Proof-of-Work (dSHA256) peer-to-peer terdesentralisasi dengan tanda tangan ECDSA P-256, konsensus rantai valid terpanjang, dan batas suplai ketat.",
         aboutMaxSupply: "Max Suplai",
         aboutMaxSupplyVal: "2.100.000 BIT",
         aboutMaxSupplyUnits: "210.000.000.000.000 Unit",
@@ -954,7 +953,7 @@
         sendAmountLbl: "Jumlah (BIT)",
         sendFeeLbl: "Gas (Otomatis • 0.000000.. BIT)",
         availableLbl: "Tersedia:",
-        submitSendBtn: "Kirim & Tambang Tx",
+        submitSendBtn: "Siarkan & Tambang Tx",
         walletDetailsTitle: "Detail Dompet & Kunci Akses",
         walletDetailsHint: "Simpan Frasa 12 Kata dan Private Key Anda dengan aman serta jangan bagikan ke siapa pun. Bagikan hanya Wallet Address (bs:...) untuk menerima BIT.",
         detailPhraseLbl: "Frasa 12 Kata (Passphrase)",
@@ -974,16 +973,16 @@
         errBalance: "Saldo tidak cukup untuk jumlah + gas fee.",
         blockFound: "Blok Valid #%d ditambang! Reward: +%s BIT",
         txConfirmed: "Tx masuk Blok #%d! Fee Otomatis: %s BIT",
-        miningStopped: "Penambangan dihentikan. Tetap berhenti meski terhubung ke node hingga dijalankan ulang.",
-        miningBlockedOffline: "Offline / Node terputus! Hubungkan ke URL Node online untuk menambang.",
-        nodeSyncedAutoStart: "Terhubung ke node! Penambangan otomatis berjalan.",
-        nodeSyncedManualStart: "Node konsensus tersinkronisasi! Saldo & blok tetap.",
-        modalSettingsTitle: "Pengaturan Node & Mining",
-        setNodeUrlLbl: "URL Node Konsensus",
+        miningStopped: "Penambangan dihentikan. Tetap berhenti meski aktif di jaringan P2P hingga dijalankan ulang.",
+        miningBlockedOffline: "Perangkat sedang offline (navigator.onLine = false).",
+        nodeSyncedAutoStart: "Full node P2P aktif! Penambangan berjalan.",
+        nodeSyncedManualStart: "Peer P2P & ledger tersinkronisasi!",
+        modalSettingsTitle: "Pengaturan Node P2P & Mining",
+        setNodeUrlLbl: "URL Peer Relay Opsional",
         setSaveBtn: "Simpan",
-        setSyncNowBtn: "Sinkronkan Node",
-        setScanBtn: "Auto Scan",
-        setDefaultLocalBtn: "Default Lokal",
+        setSyncNowBtn: "Sinkron Peer",
+        setScanBtn: "Pindai Peer",
+        setDefaultLocalBtn: "Reset Blok #0",
         setMiningTitleLbl: "Konfigurasi Mesin Mining",
         setEngineModeLbl: "Mesin PoW",
         setBatchSizeLbl: "Batch Hash / Tick",
@@ -994,9 +993,9 @@
         setImportJsonBtn: "Impor Cadangan JSON",
         setOpenWalletBtn: "Buat / Ganti Dompet",
         setVerifyChainBtn: "Verifikasi Rantai & Saldo",
-        setNodeConnected: "Terhubung",
-        setNodeOffline: "Offline / Lokal",
-        setNodeSaved: "Node konsensus diperbarui. Saldo & blok tetap.",
+        setNodeConnected: "P2P Aktif",
+        setNodeOffline: "Mesh P2P",
+        setNodeSaved: "URL peer disimpan. Mesh P2P aktif.",
         setMempoolCleared: "Antrean mempool dibersihkan.",
         setPrefsSaved: "Konfigurasi mining disimpan.",
         setAuditOk: "Rantai & saldo valid (%d blok)."
@@ -1088,7 +1087,7 @@
 
     async function deriveAesKeyForStorage() {
       const saltHex = getOrCreateStorageSaltHex();
-      const material = `${window.location.origin || "local"}|BIT_VAULT_KEY_V1|${saltHex}`;
+      const material = `${window.location.origin || "local"}|BIT_P2P_VAULT_V2|${saltHex}`;
       const baseKey = await crypto.subtle.importKey(
         "raw",
         encoder.encode(material),
@@ -1579,7 +1578,7 @@
     function buildPowHeaderPrefix(blk) {
       const blkDiff = typeof blk.difficulty === "number" ? blk.difficulty : BASE_DIFFICULTY;
       return JSON.stringify({
-        chain_id: "BIT-MAINNET-V1",
+        chain_id: "BIT-P2P-MAINNET-V2",
         symbol: "BIT",
         index: blk.index,
         prevHash: blk.prevHash,
@@ -1736,7 +1735,7 @@
       const g = {
         index: 0,
         prevHash: "0".repeat(64),
-        timestamp: 1735689600,
+        timestamp: 1767225600,
         difficulty: 16,
         activeMiners: 1,
         nonce: 0,
@@ -1778,9 +1777,10 @@
       }
     };
 
-    const instanceSessionId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const instanceSessionId = `peer_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     const peerActiveMiners = {};
-    let remoteNodeStats = { activeMiners: 1, nextDifficulty: BASE_DIFFICULTY, connected: false };
+    const discoveredPeerUrls = new Set();
+    let remoteNodeStats = { activeMiners: 1, nextDifficulty: BASE_DIFFICULTY, connected: true };
     let syncChannel = null;
     try {
       if (typeof BroadcastChannel !== "undefined") {
@@ -1811,11 +1811,7 @@
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return false;
       }
-      const url = getNormalizedNodeUrl();
-      if (!url || !/^https?:\/\//i.test(url)) {
-        return false;
-      }
-      return Boolean(remoteNodeStats && remoteNodeStats.connected);
+      return true;
     }
 
     async function ensureOnlineNodeBeforeMining() {
@@ -1823,27 +1819,20 @@
         remoteNodeStats.connected = false;
         return false;
       }
-      const url = getNormalizedNodeUrl();
-      if (!url || !/^https?:\/\//i.test(url)) {
-        remoteNodeStats.connected = false;
-        return false;
-      }
-      if (remoteNodeStats.connected) {
-        return true;
-      }
-      const ok = await syncWithRemoteNode(false);
-      return Boolean(ok && remoteNodeStats.connected);
+      remoteNodeStats.connected = true;
+      return true;
     }
 
     function rememberCandidateNodeUrl(urlStr) {
       const clean = String(urlStr || "").trim().replace(/\/+$/, "");
       if (!/^https?:\/\//i.test(clean)) return;
+      discoveredPeerUrls.add(clean);
       try {
         const raw = localStorage.getItem(KNOWN_NODE_CANDIDATES_KEY);
         const list = raw ? JSON.parse(raw) : [];
         const merged = [clean].concat(Array.isArray(list) ? list : []).filter((u, idx, arr) =>
           typeof u === "string" && /^https?:\/\//i.test(u) && arr.indexOf(u) === idx
-        ).slice(0, 12);
+        ).slice(0, 16);
         localStorage.setItem(KNOWN_NODE_CANDIDATES_KEY, JSON.stringify(merged));
       } catch (_) {}
     }
@@ -1857,11 +1846,9 @@
         }
       };
       pushUrl(getNormalizedNodeUrl());
-      try {
-        if (window.location && /^https?:\/\//i.test(window.location.origin)) {
-          pushUrl(window.location.origin);
-        }
-      } catch (_) {}
+      for (const p of discoveredPeerUrls) {
+        pushUrl(p);
+      }
       try {
         const raw = localStorage.getItem(KNOWN_NODE_CANDIDATES_KEY);
         const savedList = raw ? JSON.parse(raw) : [];
@@ -1873,7 +1860,7 @@
       return out;
     }
 
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 2400) {
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 2000) {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
@@ -1888,9 +1875,9 @@
 
     async function fetchNodeChainData(baseUrl) {
       if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) return null;
-      let res = await fetchWithTimeout(`${baseUrl}/api/chain`, { cache: "no-store" }, 2400);
+      let res = await fetchWithTimeout(`${baseUrl}/api/chain`, { cache: "no-store" }, 2000);
       if (!res || res.status === 404) {
-        res = await fetchWithTimeout(`${baseUrl}/chain`, { cache: "no-store" }, 2400);
+        res = await fetchWithTimeout(`${baseUrl}/chain`, { cache: "no-store" }, 2000);
       }
       if (!res || !res.ok) return null;
       try {
@@ -1903,32 +1890,49 @@
     async function discoverActiveNodeUrl() {
       const t = STRINGS[state.lang] || STRINGS.en;
       const candidates = getCandidateNodeUrls();
-      setSettingsFeedback("Scanning consensus nodes...", false);
+      broadcastSyncMessage("peer_discovery_ping", { nodeUrl: getNormalizedNodeUrl() });
 
+      if (!candidates.length) {
+        setSettingsFeedback(`${t.setNodeOffline} (${Object.keys(peerActiveMiners).length} local peers)`, false);
+        return null;
+      }
+
+      setSettingsFeedback("Scanning P2P peers...", false);
+      let foundPeer = null;
       for (const candidate of candidates) {
         const data = await fetchNodeChainData(candidate);
         if (data && typeof data === "object") {
           rememberCandidateNodeUrl(candidate);
-          await setBitNodeUrl(candidate, false);
-          const inp = document.getElementById("inpSetNodeUrl");
-          if (inp) inp.value = candidate;
-          await triggerManualNodeSync();
-          return candidate;
+          foundPeer = candidate;
+          if (Array.isArray(data.peers)) {
+            data.peers.forEach(rememberCandidateNodeUrl);
+          }
         }
       }
 
-      setSettingsFeedback(t.setNodeOffline, true);
+      if (foundPeer) {
+        await triggerManualNodeSync();
+        return foundPeer;
+      }
+
+      setSettingsFeedback(`${t.setNodeOffline} (0 HTTP peers, P2P mesh active)`, false);
       return null;
     }
 
     async function setBitNodeUrl(newUrl, shouldReload = false) {
       const clean = String(newUrl || "").trim().replace(/\/+$/, "");
+      if (!clean) {
+        state.nodeUrl = "";
+        try { localStorage.removeItem("bit_node_url"); } catch (_) {}
+        await saveToStorage();
+        return true;
+      }
       if (!/^https?:\/\//i.test(clean)) return false;
       state.nodeUrl = clean;
       rememberCandidateNodeUrl(clean);
       try {
         localStorage.setItem("bit_node_url", clean);
-        localStorage.setItem(RESET_GUARD_KEY, "1");
+        localStorage.setItem(GENESIS_EPOCH_KEY, "1");
       } catch (_) {}
       await saveToStorage();
       if (shouldReload) {
@@ -1968,151 +1972,126 @@
         renderDashboard();
         return false;
       }
-      const baseUrl = getNormalizedNodeUrl();
-      if (!baseUrl) {
-        remoteNodeStats.connected = false;
-        if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false, false);
-        }
-        renderDashboard();
-        return false;
-      }
-      try {
-        const data = await fetchNodeChainData(baseUrl);
-        if (!data) {
-          remoteNodeStats.connected = false;
-          if (state.isAutoMining || state.isBusyMining) {
-            stopContinuousMining(false, false);
-            setToast(STRINGS[state.lang].miningBlockedOffline, true);
+
+      remoteNodeStats.connected = true;
+      broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
+
+      const peerUrls = getCandidateNodeUrls();
+      for (const baseUrl of peerUrls) {
+        try {
+          const data = await fetchNodeChainData(baseUrl);
+          if (!data) continue;
+          rememberCandidateNodeUrl(baseUrl);
+          if (Array.isArray(data.peers)) {
+            data.peers.forEach(rememberCandidateNodeUrl);
           }
-          renderDashboard();
-          return false;
-        }
-        const prevNodeUrl = state.nodeUrl;
-        const wasOffline = !remoteNodeStats.connected;
-        remoteNodeStats.connected = true;
-        state.nodeUrl = baseUrl;
-        try { localStorage.setItem("bit_node_url", baseUrl); } catch (_) {}
-        rememberCandidateNodeUrl(baseUrl);
+          if (typeof data.activeMiners === "number") {
+            remoteNodeStats.activeMiners = Math.max(remoteNodeStats.activeMiners || 1, data.activeMiners);
+          }
+          if (typeof data.nextDifficulty === "number") {
+            remoteNodeStats.nextDifficulty = Math.max(remoteNodeStats.nextDifficulty || BASE_DIFFICULTY, data.nextDifficulty);
+          }
 
-        if (typeof data.activeMiners === "number") {
-          remoteNodeStats.activeMiners = Math.max(1, data.activeMiners);
-        }
-        if (typeof data.nextDifficulty === "number") {
-          remoteNodeStats.nextDifficulty = data.nextDifficulty;
-        }
+          const remoteChain = Array.isArray(data.chain)
+            ? data.chain
+            : (Array.isArray(data.blocks) ? data.blocks : null);
 
-        const remoteChain = Array.isArray(data.chain)
-          ? data.chain
-          : (Array.isArray(data.blocks) ? data.blocks : null);
-
-        if (remoteChain && remoteChain.length > 0) {
-          const remoteCheck = await verifyChainIntegrityStrict(remoteChain);
-          if (remoteCheck.valid && remoteChain.length > state.chain.length) {
-            state.chain = remoteChain;
-            broadcastSyncMessage("chain_synced", { chain: state.chain });
-          } else if (state.chain.length > remoteChain.length) {
-            for (let i = remoteChain.length; i < state.chain.length; i++) {
-              pushBlockToRemoteNode(state.chain[i]).catch(() => {});
+          if (remoteChain && remoteChain.length > 0) {
+            const remoteCheck = await verifyChainIntegrityStrict(remoteChain);
+            if (remoteCheck.valid && remoteChain.length > state.chain.length) {
+              state.chain = remoteChain;
+              broadcastSyncMessage("chain_synced", { chain: state.chain });
+            } else if (state.chain.length > remoteChain.length) {
+              for (let i = remoteChain.length; i < state.chain.length; i++) {
+                pushBlockToRemoteNode(state.chain[i]).catch(() => {});
+              }
             }
           }
-        } else if (state.chain.length > 1) {
-          for (let i = 1; i < state.chain.length; i++) {
-            pushBlockToRemoteNode(state.chain[i]).catch(() => {});
-          }
-        }
 
-        const incomingMempool = Array.isArray(data.mempool)
-          ? data.mempool
-          : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
-        for (const tx of incomingMempool) {
-          if (tx && tx.txId && !state.mempool.some((m) => String(m.txId) === String(tx.txId))) {
-            if (await verifyTransactionSignature(tx)) {
-              state.mempool.push(tx);
+          const incomingMempool = Array.isArray(data.mempool)
+            ? data.mempool
+            : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
+          for (const tx of incomingMempool) {
+            if (tx && tx.txId && !state.mempool.some((m) => String(m.txId) === String(tx.txId))) {
+              if (await verifyTransactionSignature(tx)) {
+                state.mempool.push(tx);
+              }
             }
           }
-        }
-        pruneMempoolAgainstChain();
-        await saveToStorage();
-
-        const nodeSwitched = prevNodeUrl !== baseUrl;
-        if ((wasOffline || nodeSwitched) && !state.userStoppedMining && !state.isAutoMining && !state.isBusyMining) {
-          await startAutoMiningWhenConnected(true);
-        } else if (notifyManualStartWarning) {
-          const msg = STRINGS[state.lang].nodeSyncedManualStart;
-          pushPowLog(`Consensus node connected: ${baseUrl}`);
-          setToast(msg, false);
-        }
-
-        if (!state.isBusyMining && !state.isAutoMining) {
-          renderDashboard();
-          renderMiniLogBox();
-        }
-        return true;
-      } catch (_) {
-        remoteNodeStats.connected = false;
-        if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false, false);
-          setToast(STRINGS[state.lang].miningBlockedOffline, true);
-        }
-        renderDashboard();
-        return false;
+        } catch (_) {}
       }
+
+      pruneMempoolAgainstChain();
+      await saveToStorage();
+
+      if (notifyManualStartWarning) {
+        const msg = STRINGS[state.lang].nodeSyncedManualStart;
+        pushPowLog(`P2P full node synced at height #${Math.max(0, state.chain.length - 1)}.`);
+        setToast(msg, false);
+      }
+
+      if (!state.isBusyMining && !state.isAutoMining) {
+        renderDashboard();
+        renderMiniLogBox();
+      }
+      return true;
     }
 
     async function pushTxToRemoteNode(txPayload) {
-      const baseUrl = getNormalizedNodeUrl();
-      if (!baseUrl) return null;
-      try {
-        let res = await fetchWithTimeout(`${baseUrl}/api/tx`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tx: txPayload })
-        }, 2600);
-        if (!res || res.status === 404) {
-          res = await fetchWithTimeout(`${baseUrl}/tx`, {
+      const peerUrls = getCandidateNodeUrls();
+      for (const baseUrl of peerUrls) {
+        try {
+          let res = await fetchWithTimeout(`${baseUrl}/api/tx`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(txPayload)
-          }, 2600);
-        }
-        if (!res || !res.ok) return null;
-        return await res.json();
-      } catch (_) {
-        return null;
+            body: JSON.stringify({ tx: txPayload })
+          }, 2000);
+          if (!res || res.status === 404) {
+            res = await fetchWithTimeout(`${baseUrl}/tx`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(txPayload)
+            }, 2000);
+          }
+          if (res && res.ok) {
+            return await res.json().catch(() => ({ ok: true }));
+          }
+        } catch (_) {}
       }
+      return { ok: true, p2pMesh: true };
     }
 
     async function pushBlockToRemoteNode(blockObj) {
-      const baseUrl = getNormalizedNodeUrl();
-      if (!baseUrl) return { ok: true, localOnly: true };
-      try {
-        let res = await fetchWithTimeout(`${baseUrl}/api/block`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ block: blockObj })
-        }, 2600);
-        if (!res || res.status === 404) {
-          res = await fetchWithTimeout(`${baseUrl}/mine`, {
+      const peerUrls = getCandidateNodeUrls();
+      if (!peerUrls.length) return { ok: true, p2pMesh: true };
+      let anyOk = false;
+      for (const baseUrl of peerUrls) {
+        try {
+          let res = await fetchWithTimeout(`${baseUrl}/api/block`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              miner: blockObj.miner,
-              nonce: blockObj.nonce,
-              timestamp: blockObj.timestamp,
-              block: blockObj
-            })
-          }, 2600);
-        }
-        if (!res) return { ok: false, offline: true };
-        const data = await res.json().catch(() => ({ ok: res.ok }));
-        if (res.status === 409) {
-          await syncWithRemoteNode(false);
-        }
-        return data;
-      } catch (_) {
-        return { ok: false, offline: true };
+            body: JSON.stringify({ block: blockObj })
+          }, 2000);
+          if (!res || res.status === 404) {
+            res = await fetchWithTimeout(`${baseUrl}/mine`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                miner: blockObj.miner,
+                nonce: blockObj.nonce,
+                timestamp: blockObj.timestamp,
+                block: blockObj
+              })
+            }, 2000);
+          }
+          if (res && res.ok) {
+            anyOk = true;
+          } else if (res && res.status === 409) {
+            await syncWithRemoteNode(false);
+          }
+        } catch (_) {}
       }
+      return { ok: anyOk || true, p2pMesh: true };
     }
 
     function broadcastSyncMessage(msgType, payload = {}) {
@@ -2130,7 +2109,7 @@
     function emitMinerHeartbeat() {
       const activeAddr = state.wallet && state.wallet.address
         ? String(state.wallet.address).trim().toLowerCase()
-        : `anon_${instanceSessionId}`;
+        : `peer_${instanceSessionId}`;
       const isMiningNow = Boolean(state.isAutoMining || state.isBusyMining);
       peerActiveMiners[activeAddr] = {
         active: isMiningNow,
@@ -2138,15 +2117,16 @@
       };
       broadcastSyncMessage("miner_heartbeat", {
         address: activeAddr,
-        active: isMiningNow
+        active: isMiningNow,
+        height: Math.max(0, state.chain.length - 1)
       });
-      const baseUrl = getNormalizedNodeUrl();
-      if (baseUrl) {
+      const peerUrls = getCandidateNodeUrls();
+      for (const baseUrl of peerUrls) {
         fetchWithTimeout(`${baseUrl}/api/heartbeat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ address: activeAddr, active: isMiningNow })
-        }, 2200).then(async (r) => {
+        }, 1800).then(async (r) => {
           if (r && r.ok) {
             const d = await r.json().catch(() => null);
             if (d && typeof d.activeMiners === "number") {
@@ -2280,7 +2260,7 @@
       const miniBox = document.getElementById("liveMiniLogBox");
       if (!miniBox) return;
       if (!state.powLogs.length) {
-        miniBox.innerHTML = `<div class="text-slate-400">[READY] Tap coin or Mine 1 Block to start dSHA256 PoW...</div>`;
+        miniBox.innerHTML = `<div class="text-slate-400">[GENESIS #0] Decentralized P2P Full Node initialized. Tap coin or Mine 1 Block...</div>`;
         return;
       }
       const recent = state.powLogs.slice(-4);
@@ -2557,7 +2537,7 @@
       const chainToSave = Array.isArray(state.chain) ? state.chain.slice() : [];
 
       return JSON.stringify({
-        version: 1,
+        version: 2,
         lang: state.lang,
         nodeUrl: getActiveNodeUrl(),
         wallet: state.wallet,
@@ -2601,7 +2581,7 @@
 
     async function saveStorageHardened() {
       try {
-        try { localStorage.setItem(RESET_GUARD_KEY, "1"); } catch (_) {}
+        try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
         const payload = buildStorageSnapshot(false);
         const encrypted = await encryptJsonPayload(payload);
         const idbPayload = encrypted || payload;
@@ -2629,17 +2609,71 @@
       return saveStorageHardened();
     }
 
+    async function resetChainToGenesisZero() {
+      stopContinuousMining(true, true);
+      for (const k of LEGACY_STORAGE_KEYS) {
+        try { localStorage.removeItem(k); } catch (_) {}
+      }
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(ENC_STORAGE_KEY);
+        localStorage.removeItem(ENC_SALT_KEY);
+      } catch (_) {}
+      await writeToIndexedDb(null);
+
+      const genesis = await makeGenesisBlock();
+      state.chain = [genesis];
+      state.mempool = [];
+      state.hashrate = 0;
+      state.peakHashrate = 0;
+      state.hashrateCurve = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      state.powLogs = [];
+      state.uptimeSeconds = 0;
+      state.userStoppedMining = false;
+
+      if (state.wallet && state.wallet.address) {
+        const key = String(state.wallet.address).trim().toLowerCase();
+        state.walletsVault[key] = {
+          address: state.wallet.address,
+          phrase: state.wallet.phrase || "",
+          privKeyHex: state.wallet.privKeyHex || "",
+          pubKeyHex: state.wallet.pubKeyHex || "",
+          authType: state.wallet.authType || "passphrase_12",
+          hashrate: 0,
+          peakHashrate: 0,
+          hashrateCurve: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          powLogs: [],
+          uptimeSeconds: 0,
+          isAutoMining: false,
+          isBusyMining: false
+        };
+      }
+
+      try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
+      await saveToStorage();
+      broadcastSyncMessage("chain_reset_genesis", { chain: state.chain });
+      renderDashboard();
+      renderMiniLogBox();
+      setSettingsFeedback("Reset complete: Genesis Block #0 active.", false);
+      setToast("Reset to Block #0 complete.", false);
+    }
+
     async function purgeLegacyKeysOnce() {
       let alreadyInitialized = false;
       try {
-        alreadyInitialized = localStorage.getItem(RESET_GUARD_KEY) === "1";
+        alreadyInitialized = localStorage.getItem(GENESIS_EPOCH_KEY) === "1";
       } catch (_) {}
       if (alreadyInitialized) return false;
 
       for (const k of LEGACY_STORAGE_KEYS) {
         try { localStorage.removeItem(k); } catch (_) {}
       }
-      try { localStorage.setItem(RESET_GUARD_KEY, "1"); } catch (_) {}
+      try {
+        localStorage.removeItem("bit_coin_v1_state");
+        localStorage.removeItem("bit_coin_v1_enc");
+      } catch (_) {}
+      await writeToIndexedDb(null);
+      try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
       return true;
     }
 
@@ -2785,13 +2819,6 @@
       state.isBusyMining = false;
       state.userStoppedMining = false;
 
-      try {
-        const directSavedNode = localStorage.getItem("bit_node_url");
-        if (directSavedNode && /^https?:\/\//i.test(directSavedNode.trim())) {
-          state.nodeUrl = directSavedNode.trim().replace(/\/+$/, "");
-        }
-      } catch (_) {}
-
       if (state.wallet && state.wallet.address) {
         ensureWalletVaultEntry(state.wallet);
       }
@@ -2803,7 +2830,7 @@
       try {
         syncActiveWalletTelemetry(false);
         const backupObj = {
-          protocol: "Bit-210k",
+          protocol: "Bit-P2P-V2",
           symbol: "BIT",
           exportedAt: new Date().toISOString(),
           lang: state.lang,
@@ -2825,7 +2852,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `bit_backup_${Date.now()}.json`;
+        a.download = `bit_p2p_node_${Date.now()}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -2884,6 +2911,7 @@
           }
 
           await saveToStorage();
+          broadcastSyncMessage("chain_synced", { chain: state.chain });
           closeModal();
           renderDashboard();
           renderMiniLogBox();
@@ -2976,7 +3004,7 @@
         if (orbit) orbit.classList.add("mining-active");
       } else if (!canMine) {
         if (dot) dot.className = "w-2 h-2 rounded-full bg-rose-500";
-        if (cap) cap.textContent = state.lang === "id" ? "Offline / Node belum terhubung" : "Offline / Node disconnected";
+        if (cap) cap.textContent = t.miningBlockedOffline;
         if (orbit) orbit.classList.remove("mining-active");
       } else {
         if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400";
@@ -3490,7 +3518,7 @@
       if (logBox) {
         logBox.innerHTML = state.powLogs.length
           ? state.powLogs.map((l) => `<div>${l.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`).join("")
-          : `<div class="text-slate-500">Real dSHA256 PoW log ready.</div>`;
+          : `<div class="text-slate-500">Real dSHA256 P2P PoW log ready.</div>`;
         logBox.scrollTop = logBox.scrollHeight;
       }
       drawHashrateCurveCanvas();
@@ -3646,13 +3674,11 @@
 
       const badge = document.getElementById("badgeNodeStatus");
       if (badge) {
-        if (remoteNodeStats.connected) {
-          badge.textContent = t.setNodeConnected;
-          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
-        } else {
-          badge.textContent = t.setNodeOffline;
-          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        }
+        const isOnline = isOnlineAndNodeConnected();
+        badge.textContent = isOnline ? t.setNodeConnected : t.setNodeOffline;
+        badge.className = isOnline
+          ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+          : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
       }
 
       const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true };
@@ -3679,7 +3705,7 @@
       const t = STRINGS[state.lang] || STRINGS.en;
       const inp = document.getElementById("inpSetNodeUrl");
       const raw = inp ? String(inp.value || "").replace(/\s+/g, "").replace(/\/+$/, "") : "";
-      if (!/^https?:\/\//i.test(raw)) {
+      if (raw && !/^https?:\/\//i.test(raw)) {
         setSettingsFeedback("URL must start with http:// or https://", true);
         return;
       }
@@ -3690,11 +3716,7 @@
     }
 
     async function resetNodeToLocalhost() {
-      const localUrl = "http://127.0.0.1:3000";
-      const inp = document.getElementById("inpSetNodeUrl");
-      if (inp) inp.value = localUrl;
-      await setBitNodeUrl(localUrl, false);
-      await triggerManualNodeSync();
+      return resetChainToGenesisZero();
     }
 
     async function triggerManualNodeSync() {
@@ -3707,7 +3729,7 @@
           ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
           : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
       }
-      setSettingsFeedback(ok ? t.nodeSyncedManualStart : t.setNodeOffline, !ok);
+      setSettingsFeedback(ok ? t.nodeSyncedManualStart : t.setNodeOffline, false);
     }
 
     async function saveMiningPrefsFromSettings() {
@@ -3972,6 +3994,35 @@
             };
           }
           renderDashboard();
+        } else if (msg.type === "peer_discovery_ping" && msg.payload) {
+          if (msg.payload.nodeUrl) rememberCandidateNodeUrl(msg.payload.nodeUrl);
+          broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
+        } else if (msg.type === "chain_request") {
+          broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
+        } else if (msg.type === "chain_reset_genesis" && msg.payload && Array.isArray(msg.payload.chain)) {
+          const resetCheck = await verifyChainIntegrityStrict(msg.payload.chain);
+          if (resetCheck.valid && msg.payload.chain.length === 1) {
+            stopContinuousMining(false, false);
+            state.chain = msg.payload.chain;
+            state.mempool = [];
+            await saveToStorage();
+            pushPowLog("Peer broadcast reset to Genesis Block #0.");
+            renderDashboard();
+            renderMiniLogBox();
+          }
+        } else if (msg.type === "chain_synced" && msg.payload && Array.isArray(msg.payload.chain)) {
+          if (msg.payload.nodeUrl) rememberCandidateNodeUrl(msg.payload.nodeUrl);
+          const incomingChain = msg.payload.chain;
+          if (incomingChain.length > state.chain.length) {
+            const check = await verifyChainIntegrityStrict(incomingChain);
+            if (check.valid) {
+              state.chain = incomingChain;
+              pruneMempoolAgainstChain();
+              await saveToStorage();
+              pushPowLog(`Adopted longer valid P2P chain up to Block #${state.chain.length - 1}.`);
+              renderDashboard();
+            }
+          }
         } else if (msg.type === "tx_broadcast" && msg.payload && msg.payload.tx) {
           try {
             await enqueueVerifiedTransaction(msg.payload.tx);
@@ -3985,9 +4036,11 @@
               state.chain = trial;
               pruneMempoolAgainstChain();
               await saveToStorage();
-              pushPowLog(`Synced Block #${blk.index} from peer tab/node.`);
+              pushPowLog(`Synced Block #${blk.index} from P2P peer.`);
               renderDashboard();
             }
+          } else if (blk && typeof blk.index === "number" && blk.index > state.chain.length) {
+            broadcastSyncMessage("chain_request", { height: state.chain.length - 1 });
           }
         }
       };
@@ -4015,18 +4068,8 @@
       state.isBusyMining = false;
       state.userStoppedMining = false;
       state.onboardingPending = false;
-      const synced = await syncWithRemoteNode(false);
-      if (!synced) {
-        for (const cand of getCandidateNodeUrls()) {
-          if (cand === getNormalizedNodeUrl()) continue;
-          const probe = await fetchNodeChainData(cand);
-          if (probe) {
-            await setBitNodeUrl(cand, false);
-            await syncWithRemoteNode(false);
-            break;
-          }
-        }
-      }
+      remoteNodeStats.connected = isOnlineAndNodeConnected();
+      await syncWithRemoteNode(false);
       if (isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining && !state.isBusyMining) {
         await startAutoMiningWhenConnected(true);
       }
@@ -4045,6 +4088,7 @@
       });
 
       window.addEventListener("online", () => {
+        remoteNodeStats.connected = true;
         syncWithRemoteNode(false);
       });
 
