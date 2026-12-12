@@ -1000,6 +1000,15 @@
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
 
+    function escapeHtmlText(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function toHex(uint8Arr) {
       let out = "";
       for (let i = 0; i < uint8Arr.length; i++) {
@@ -1067,6 +1076,30 @@
       return toHex(h2);
     }
 
+    async function pbkdf2Hex(secretStr, saltStr, iterations = 120000, keyLenBytes = 32) {
+      if (!crypto.subtle) {
+        return dsha256Hex(`${saltStr}:${secretStr}`);
+      }
+      const baseKey = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(String(secretStr)),
+        "PBKDF2",
+        false,
+        ["deriveBits"]
+      );
+      const bits = await crypto.subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          salt: encoder.encode(String(saltStr)),
+          iterations,
+          hash: "SHA-256"
+        },
+        baseKey,
+        keyLenBytes * 8
+      );
+      return toHex(new Uint8Array(bits));
+    }
+
     function getOrCreateStorageSaltHex() {
       let saltHex = localStorage.getItem(ENC_SALT_KEY);
       if (!saltHex || !/^[0-9a-f]{32}$/.test(saltHex)) {
@@ -1094,7 +1127,7 @@
         {
           name: "PBKDF2",
           salt: fromHex(saltHex),
-          iterations: 100000,
+          iterations: 150000,
           hash: "SHA-256"
         },
         baseKey,
@@ -1333,6 +1366,15 @@
       if (!txPayload.signatureHex || !txPayload.senderPubKeyHex) {
         return false;
       }
+      if (!/^[0-9a-f]{64,}$/i.test(String(txPayload.signatureHex))) return false;
+      if (!/^[0-9a-f]{64,}$/i.test(String(txPayload.senderPubKeyHex))) return false;
+      if (!/^[0-9a-f]{8,}$/i.test(String(txPayload.txNonce || ""))) return false;
+      if (!(await validateBitAddress(txPayload.from)) || !(await validateBitAddress(txPayload.to))) {
+        return false;
+      }
+      if (String(txPayload.from).trim().toLowerCase() === String(txPayload.to).trim().toLowerCase()) {
+        return false;
+      }
       try {
         if (!crypto.subtle) return false;
         const pubKey = await crypto.subtle.importKey(
@@ -1375,7 +1417,7 @@
       const cleanHex = String(rawPrivHex || "").trim().toLowerCase().replace(/^0x/, "");
       const privKeyHex = /^[0-9a-f]{64}$/.test(cleanHex)
         ? cleanHex
-        : await dsha256Hex("BIT_PRIV_NORM:" + cleanHex);
+        : await pbkdf2Hex(cleanHex, "BIT_PRIV_NORM_V2", 100000, 32);
       const pubKeyHex = await dsha256Hex("BIT_ED_DERIVE_PUB:" + privKeyHex);
       const digest32 = (await dsha256Hex("BIT_ADDR_32:" + pubKeyHex)).slice(0, 32);
       const checksum6 = (await dsha256Hex("BIT_ADDR_CHK:" + digest32)).slice(0, 6);
@@ -1391,7 +1433,7 @@
 
     async function deriveWalletFrom12Phrase(rawPhrase) {
       const phrase = sanitize12Phrase(rawPhrase);
-      const privKeyHex = await dsha256Hex("BIT_ED_DERIVE_PRIV:" + phrase);
+      const privKeyHex = await pbkdf2Hex(phrase, "BIT_ED_DERIVE_PRIV_V2", 120000, 32);
       return buildWalletFromPrivateHex(privKeyHex, "passphrase_12", phrase);
     }
 
@@ -1406,7 +1448,7 @@
           .replace(/\s+/g, "");
         if (body.length < 16) throw new Error(STRINGS[state.lang].err12Words);
         const decodedHex = fromBase64ToHex(body);
-        return decodedHex || dsha256Hex("BIT_PEM_PRIV:" + body);
+        return decodedHex || pbkdf2Hex(body, "BIT_PEM_PRIV_V2", 100000, 32);
       }
 
       const hexCandidate = trimmed.replace(/^(0x|hex:)/i, "").replace(/[^0-9a-fA-F]/g, "");
@@ -1428,7 +1470,7 @@
       if (!/\s/.test(trimmed) && trimmed.length >= 16) {
         const b64Hex = fromBase64ToHex(trimmed);
         if (b64Hex) return b64Hex;
-        return dsha256Hex("BIT_RAW_PRIV:" + trimmed);
+        return pbkdf2Hex(trimmed, "BIT_RAW_PRIV_V2", 100000, 32);
       }
 
       throw new Error(STRINGS[state.lang].err12Words);
@@ -1688,12 +1730,19 @@
         return { valid: false, badIndex: 0, reason: "invalid_genesis" };
       }
 
+      const nowSec = Math.floor(Date.now() / 1000);
       const seenTxIds = new Set();
+      const seenTxNonces = new Set();
+
       for (let i = 1; i < chainArr.length; i++) {
         const curr = chainArr[i];
         const prev = chainArr[i - 1];
         if (!curr || curr.index !== i || curr.prevHash !== prev.hash) {
           return { valid: false, badIndex: i, reason: "broken_link" };
+        }
+        const ts = Number(curr.timestamp || 0);
+        if (!Number.isFinite(ts) || ts < Number(prev.timestamp || 0) - 300 || ts > nowSec + 300) {
+          return { valid: false, badIndex: i, reason: "invalid_block_timestamp" };
         }
         const powOk = await verifyPowTargetForBlock(curr);
         if (!powOk) {
@@ -1701,11 +1750,18 @@
         }
         if (curr.tx && typeof curr.tx === "object") {
           const txId = String(curr.tx.txId || "");
+          const txNonceKey = `${String(curr.tx.from || "").toLowerCase()}:${String(curr.tx.txNonce || "")}`;
           if (txId) {
             if (seenTxIds.has(txId)) {
               return { valid: false, badIndex: i, reason: "duplicate_tx" };
             }
             seenTxIds.add(txId);
+          }
+          if (curr.tx.txNonce) {
+            if (seenTxNonces.has(txNonceKey)) {
+              return { valid: false, badIndex: i, reason: "duplicate_tx_nonce" };
+            }
+            seenTxNonces.add(txNonceKey);
           }
           const sigOk = await verifyTransactionSignature(curr.tx);
           if (!sigOk) {
@@ -2138,11 +2194,18 @@
         return;
       }
       const confirmedTxIds = new Set();
+      const confirmedTxNonces = new Set();
       for (let i = 1; i < state.chain.length; i++) {
         const tx = state.chain[i] && state.chain[i].tx;
         if (tx && tx.txId) confirmedTxIds.add(String(tx.txId));
+        if (tx && tx.txNonce) confirmedTxNonces.add(`${String(tx.from || "").toLowerCase()}:${String(tx.txNonce)}`);
       }
-      state.mempool = state.mempool.filter((tx) => tx && tx.txId && !confirmedTxIds.has(String(tx.txId)));
+      state.mempool = state.mempool.filter((tx) => {
+        if (!tx || !tx.txId) return false;
+        if (confirmedTxIds.has(String(tx.txId))) return false;
+        if (tx.txNonce && confirmedTxNonces.has(`${String(tx.from || "").toLowerCase()}:${String(tx.txNonce)}`)) return false;
+        return true;
+      });
     }
 
     async function enqueueVerifiedTransaction(txPayload) {
@@ -2161,11 +2224,18 @@
         throw new Error("INVALID_TX_FIELDS");
       }
       const senderBal = getBalanceUnits(txFrom);
-      if (senderBal < amt + fee) {
+      const pendingFromSameSender = state.mempool
+        .filter((m) => m && String(m.from || "").trim().toLowerCase() === txFrom && String(m.txId) !== String(txPayload.txId))
+        .reduce((acc, m) => acc + BigInt(m.amountUnits || "0") + BigInt(m.feeUnits || "0"), 0n);
+
+      if (senderBal < amt + fee + pendingFromSameSender) {
         throw new Error("INSUFFICIENT_BALANCE");
       }
       pruneMempoolAgainstChain();
-      const exists = state.mempool.some((m) => String(m.txId) === String(txPayload.txId));
+      const exists = state.mempool.some((m) =>
+        String(m.txId) === String(txPayload.txId) ||
+        (txPayload.txNonce && String(m.txNonce) === String(txPayload.txNonce) && String(m.from || "").toLowerCase() === txFrom)
+      );
       if (!exists) {
         state.mempool.push(txPayload);
       }
@@ -2260,7 +2330,7 @@
       }
       const recent = state.powLogs.slice(-4);
       miniBox.innerHTML = recent
-        .map((l) => `<div class="truncate">${l.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`)
+        .map((l) => `<div class="truncate">${escapeHtmlText(l)}</div>`)
         .join("");
       miniBox.scrollTop = miniBox.scrollHeight;
     }
@@ -3068,7 +3138,7 @@
         const mintedUnits = getTotalMintedUnits();
         const rewardUnits = calculateBlockRewardUnits(nextIndex, mintedUnits);
         const feesUnits = selectedTx ? BigInt(selectedTx.feeUnits || "0") : 0n;
-        const ts = Math.floor(Date.now() / 1000);
+        const ts = Math.max(Number(prev.timestamp || 0), Math.floor(Date.now() / 1000));
         const dynamicDiff = getDynamicDifficulty(nextIndex);
         const activeTarget = getTargetForDifficulty(dynamicDiff);
         const activeMiners = getActiveMinersCount();
@@ -3463,7 +3533,7 @@
       const logBox = document.getElementById("historyPowLogRows");
       if (logBox) {
         logBox.innerHTML = state.powLogs.length
-          ? state.powLogs.map((l) => `<div>${l.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`).join("")
+          ? state.powLogs.map((l) => `<div>${escapeHtmlText(l)}</div>`).join("")
           : `<div class="text-slate-500">Real dSHA256 P2P PoW log ready.</div>`;
         logBox.scrollTop = logBox.scrollHeight;
       }
@@ -3507,9 +3577,9 @@
           const rew = formatUnits(BigInt(b.rewardUnits || "0"));
           return `
             <div class="panel-dark rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px] mono">
-              <span class="text-amber-300 font-bold shrink-0">#${b.index}</span>
-              <span class="text-slate-400 truncate">${b.hash}</span>
-              <span class="text-emerald-300 font-bold shrink-0">+${rew}</span>
+              <span class="text-amber-300 font-bold shrink-0">#${escapeHtmlText(b.index)}</span>
+              <span class="text-slate-400 truncate">${escapeHtmlText(b.hash)}</span>
+              <span class="text-emerald-300 font-bold shrink-0">+${escapeHtmlText(rew)}</span>
             </div>
           `;
         }).join("");
