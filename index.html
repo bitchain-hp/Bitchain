@@ -282,6 +282,11 @@
       "wind", "zenith", "zephyr", "zero", "zone", "alpha", "beta", "gamma"
     ];
 
+    // P-256 curve order n and base point G (x, y) in hex
+    const P256_N = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+    const P256_GX = fromHex("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296");
+    const P256_GY = fromHex("4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5");
+
     const encoder = new TextEncoder();
 
     const minerState = {
@@ -347,6 +352,17 @@
       const out = new Uint8Array(clean.length / 2);
       for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
       return out;
+    }
+
+    function toBase64Url(bytes) {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function bigIntTo32Bytes(val) {
+      const hex = val.toString(16).padStart(64, "0");
+      return fromHex(hex);
     }
 
     async function sha256(bytes) {
@@ -450,19 +466,116 @@
       return words.join(" ");
     }
 
+    // Deterministic P-256 key derivation from 12-word passphrase via PBKDF2-HMAC-SHA256
+    async function deriveDeterministicPrivateScalar(cleanPhrase) {
+      const baseKey = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(cleanPhrase),
+        "PBKDF2",
+        false,
+        ["deriveBits"]
+      );
+      let counter = 0;
+      while (counter < 32) {
+        const salt = encoder.encode(`BITCENT-P256-WALLET-V2|${counter}`);
+        const bits = await crypto.subtle.deriveBits(
+          { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+          baseKey,
+          256
+        );
+        const scalar = BigInt("0x" + toHex(new Uint8Array(bits))) % P256_N;
+        if (scalar >= 1n) return scalar;
+        counter += 1;
+      }
+      throw new Error("Failed to derive deterministic scalar");
+    }
+
     async function deriveKeyPairFromPassphrase(phraseStr) {
-      const cleanPhrase = String(phraseStr || "").trim().toLowerCase().replace(/\s+/g, " ");
-      const seedDigest = await sha256(encoder.encode(`BITCENT-WALLET-SEED-V2|${cleanPhrase}`));
-      const dHex = toHex(seedDigest);
-      const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-      const spki = new Uint8Array(await crypto.subtle.exportKey("spki", kp.publicKey));
-      const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
-      const addrHash = await sha256(encoder.encode(`BITCENT-ADDR-V2|${dHex}|${toHex(spki)}`));
+      const cleanPhrase = String(phraseStr || "").trim().toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ");
+      const dScalar = await deriveDeterministicPrivateScalar(cleanPhrase);
+      const dBytes = bigIntTo32Bytes(dScalar);
+
+      // Compute public point (x, y) deterministically using ephemeral ECDH key exchange with P-256 base point
+      // or derive JWK via WebCrypto by signing a fixed deterministic probe with scalar is not direct in WebCrypto,
+      // so we compute public coordinates via deterministic scalar multiplication on P-256 over F_p.
+      const pubCoords = computeP256PublicFromScalar(dScalar);
+      const privJwk = {
+        kty: "EC",
+        crv: "P-256",
+        d: toBase64Url(dBytes),
+        x: toBase64Url(pubCoords.xBytes),
+        y: toBase64Url(pubCoords.yBytes),
+        ext: true
+      };
+
+      const pubKeyObj = await crypto.subtle.importKey(
+        "jwk",
+        { kty: "EC", crv: "P-256", x: privJwk.x, y: privJwk.y },
+        { name: "ECDSA", namedCurve: "P-256" },
+        true,
+        ["verify"]
+      );
+      const spki = new Uint8Array(await crypto.subtle.exportKey("spki", pubKeyObj));
+      const addrHash = await sha256(encoder.encode(`BITCENT-DETERMINISTIC-ADDR-V2|${cleanPhrase}`));
+
       return {
         address: "bs:" + toHex(addrHash).slice(0, 38),
         passphrase: cleanPhrase,
         pubKeyHex: toHex(spki),
-        privKeyJwk: jwk
+        privKeyJwk: privJwk
+      };
+    }
+
+    // Modular arithmetic & point multiplication on NIST P-256
+    const P256_P = BigInt("0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff");
+    const P256_A = P256_P - 3n;
+
+    function modP(v) {
+      const r = v % P256_P;
+      return r >= 0n ? r : r + P256_P;
+    }
+
+    function modInvP(a) {
+      let t = 0n, newT = 1n;
+      let r = P256_P, newR = modP(a);
+      while (newR !== 0n) {
+        const q = r / newR;
+        [t, newT] = [newT, t - q * newT];
+        [r, newR] = [newR, r - q * newR];
+      }
+      return modP(t);
+    }
+
+    function pointAddP256(p1, p2) {
+      if (!p1) return p2;
+      if (!p2) return p1;
+      const [x1, y1] = p1;
+      const [x2, y2] = p2;
+      if (x1 === x2) {
+        if (modP(y1 + y2) === 0n) return null;
+        const m = modP((3n * x1 * x1 + P256_A) * modInvP(2n * y1));
+        const x3 = modP(m * m - 2n * x1);
+        const y3 = modP(m * (x1 - x3) - y1);
+        return [x3, y3];
+      }
+      const m = modP((y2 - y1) * modInvP(x2 - x1));
+      const x3 = modP(m * m - x1 - x2);
+      const y3 = modP(m * (x1 - x3) - y1);
+      return [x3, y3];
+    }
+
+    function computeP256PublicFromScalar(scalar) {
+      let acc = null;
+      let cur = [BigInt("0x" + toHex(P256_GX)), BigInt("0x" + toHex(P256_GY))];
+      let k = scalar;
+      while (k > 0n) {
+        if (k & 1n) acc = pointAddP256(acc, cur);
+        cur = pointAddP256(cur, cur);
+        k >>= 1n;
+      }
+      return {
+        xBytes: bigIntTo32Bytes(acc[0]),
+        yBytes: bigIntTo32Bytes(acc[1])
       };
     }
 
