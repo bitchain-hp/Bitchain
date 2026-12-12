@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
   <title>Bit (BIT) Miner • Consensus Node</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -119,6 +125,29 @@
     button:disabled {
       opacity: 0.48;
       cursor: not-allowed;
+    }
+
+    button, [role="button"], .action-tile, .amber-cta, .coin-btn {
+      touch-action: manipulation;
+    }
+
+    @media (min-width: 768px) {
+      body.mobile-only-mode::before {
+        content: "Mobile Device Recommended • Open on Smartphone Browser";
+        position: fixed;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 50;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fcd34d;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(251, 191, 36, 0.3);
+        padding: 4px 10px;
+        border-radius: 999px;
+        pointer-events: none;
+      }
     }
   </style>
 </head>
@@ -710,7 +739,7 @@
 
   <script>
     const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
-    const GENESIS_EPOCH_KEY = "bit_genesis_reset_v3_done";
+    const GENESIS_EPOCH_KEY = "bit_genesis_reset_v4_fresh";
     const DEFAULT_CANDIDATE_NODES = [];
 
     const INITIAL_NODE_API_URL = (() => {
@@ -743,14 +772,18 @@
     const MAX_TARGET_256 = (1n << 256n) - 1n;
     const ADDRESS_PREFIX = "bs:";
     const LEGACY_ADDRESS_PREFIXES = ["bs:"];
-    const STORAGE_KEY = "bit_p2p_node_v3_state";
-    const ENC_STORAGE_KEY = "bit_p2p_node_v3_enc";
-    const ENC_SALT_KEY = "bit_p2p_node_v3_salt";
-    const IDB_DB_NAME = "BitDecentralizedNodeIDB_V3";
+    const STORAGE_KEY = "bit_p2p_node_v4_state";
+    const ENC_STORAGE_KEY = "bit_p2p_node_v4_enc";
+    const ENC_SALT_KEY = "bit_p2p_node_v4_salt";
+    const IDB_DB_NAME = "BitDecentralizedNodeIDB_V4";
     const IDB_STORE_NAME = "full_node_store";
-    const IDB_RECORD_KEY = "chain_snapshot_v3";
-    const BROADCAST_CHANNEL_NAME = "bit_p2p_mesh_v3";
+    const IDB_RECORD_KEY = "chain_snapshot_v4";
+    const BROADCAST_CHANNEL_NAME = "bit_p2p_mesh_v4";
     const LEGACY_STORAGE_KEYS = [
+      "bit_p2p_node_v3_state",
+      "bit_p2p_node_v3_enc",
+      "bit_p2p_node_v3_salt",
+      "bit_genesis_reset_v3_done",
       "bit_p2p_node_v2_state",
       "bit_p2p_node_v2_enc",
       "bit_p2p_node_v2_salt",
@@ -1126,7 +1159,7 @@
 
     async function deriveAesKeyForStorage() {
       const saltHex = getOrCreateStorageSaltHex();
-      const material = `${window.location.origin || "local"}|BIT_P2P_VAULT_V3|${saltHex}`;
+      const material = `${window.location.origin || "local"}|BIT_P2P_VAULT_V4|${saltHex}`;
       const baseKey = await crypto.subtle.importKey(
         "raw",
         encoder.encode(material),
@@ -2613,7 +2646,7 @@
       const chainToSave = Array.isArray(state.chain) ? state.chain.slice() : [];
 
       return JSON.stringify({
-        version: 3,
+        version: 4,
         lang: state.lang,
         nodeUrl: getActiveNodeUrl(),
         wallet: state.wallet,
@@ -2699,6 +2732,7 @@
         localStorage.removeItem("bit_coin_v1_state");
         localStorage.removeItem("bit_coin_v1_enc");
         if (typeof indexedDB !== "undefined" && typeof indexedDB.deleteDatabase === "function") {
+          indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V3");
           indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V2");
         }
       } catch (_) {}
@@ -2742,6 +2776,7 @@
         localStorage.removeItem(ENC_STORAGE_KEY);
         localStorage.setItem(GENESIS_EPOCH_KEY, "1");
         if (typeof indexedDB !== "undefined" && typeof indexedDB.deleteDatabase === "function") {
+          indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V3");
           indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V2");
         }
       } catch (_) {}
@@ -2910,7 +2945,7 @@
       try {
         syncActiveWalletTelemetry(false);
         const backupObj = {
-          protocol: "Bit-P2P-V3",
+          protocol: "Bit-P2P-V4",
           symbol: "BIT",
           exportedAt: new Date().toISOString(),
           lang: state.lang,
@@ -2990,6 +3025,7 @@
             state.uptimeSeconds = norm.uptimeSeconds;
           }
 
+          stopContinuousMining(false, true);
           await saveToStorage();
           broadcastSyncMessage("chain_synced", { chain: state.chain });
           closeModal();
@@ -3011,6 +3047,21 @@
       const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
       const ss = String(s % 60).padStart(2, "0");
       return `${hh}:${mm}:${ss}`;
+    }
+
+    function applyMobilePlatformOptimization() {
+      const ua = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
+      const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(ua);
+      const hasTouch = (typeof window !== "undefined" && ("ontouchstart" in window || (navigator && navigator.maxTouchPoints > 0)));
+      const isMobileViewport = (typeof window !== "undefined" && window.innerWidth <= 768);
+      if (isMobileUa || hasTouch) {
+        document.body.classList.add("is-mobile-device");
+      } else if (!isMobileViewport) {
+        document.body.classList.add("mobile-only-mode");
+      }
+      if (state && state.miningPrefs && (isMobileUa || hasTouch)) {
+        if (!state.miningPrefs.engineMode) state.miningPrefs.engineMode = "auto";
+      }
     }
 
     function setTextSafe(id, value) {
@@ -3521,13 +3572,11 @@
         const phraseToVerify = state.pendingPhrase || document.getElementById("txtGeneratedPhrase").textContent;
         const derived = await deriveWalletFrom12Phrase(phraseToVerify);
         activateWalletProfile(derived);
+        stopContinuousMining(false, true);
         state.pendingPhrase = "";
         closeModal();
         renderDashboard();
         renderMiniLogBox();
-        if (isOnlineAndNodeConnected()) {
-          await startAutoMiningWhenConnected(true);
-        }
         setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
       } catch (err) {
         setToast(err.message, true);
@@ -3540,13 +3589,11 @@
         const raw = ta ? ta.value : "";
         const derived = await deriveWalletFromSignInInput(raw);
         activateWalletProfile(derived);
+        stopContinuousMining(false, true);
         if (ta) ta.value = "";
         closeModal();
         renderDashboard();
         renderMiniLogBox();
-        if (isOnlineAndNodeConnected()) {
-          await startAutoMiningWhenConnected(true);
-        }
         setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
       } catch (err) {
         setToast(err.message, true);
@@ -4132,18 +4179,16 @@
     });
 
     (async function initApp() {
+      applyMobilePlatformOptimization();
       await loadFromStorage();
-      const hadExistingWallet = Boolean(state.wallet && state.wallet.address);
-      if (!hadExistingWallet) {
-        const starterPhrase = generateRandom12Phrase();
-        const derived = await deriveWalletFrom12Phrase(starterPhrase);
-        activateWalletProfile(derived);
-      } else {
+      if (state.wallet && state.wallet.address) {
         ensureWalletVaultEntry(state.wallet);
       }
       state.isAutoMining = false;
       state.isBusyMining = false;
       state.userStoppedMining = true;
+      state.abortFlag = true;
+      state.hashrate = 0;
       state.onboardingPending = false;
       remoteNodeStats.connected = isOnlineAndNodeConnected();
       await syncWithRemoteNode(false);
