@@ -1820,7 +1820,7 @@
       mempool: [],
       isAutoMining: false,
       isBusyMining: false,
-      userStoppedMining: false,
+      userStoppedMining: true,
       abortFlag: false,
       hashrate: 0,
       peakHashrate: 0,
@@ -1835,7 +1835,7 @@
         engineMode: "auto",
         batchSize: 600,
         autoCleanMempool: true,
-        autoResumeMining: true
+        autoResumeMining: false
       }
     };
 
@@ -2006,10 +2006,10 @@
     }
 
     async function startAutoMiningWhenConnected(announce = false) {
-      if (state.userStoppedMining) return false;
       if (!isOnlineAndNodeConnected()) return false;
       if (state.isAutoMining || state.isBusyMining) return true;
       if (!(await ensureWalletOrPrompt())) return false;
+      state.userStoppedMining = false;
       state.abortFlag = false;
       state.isAutoMining = true;
       syncActiveWalletTelemetry(false);
@@ -2625,7 +2625,7 @@
         hashrateCurve: Array.isArray(state.hashrateCurve) ? state.hashrateCurve.slice(-20) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         powLogs: Array.isArray(state.powLogs) ? state.powLogs.slice(-40) : [],
         uptimeSeconds: Number(state.uptimeSeconds) || 0,
-        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true })
+        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false })
       });
     }
 
@@ -2814,9 +2814,9 @@
               engineMode: ["auto", "worker", "async"].includes(parsed.miningPrefs.engineMode) ? parsed.miningPrefs.engineMode : "auto",
               batchSize: Math.max(100, Math.min(5000, Number(parsed.miningPrefs.batchSize) || 600)),
               autoCleanMempool: parsed.miningPrefs.autoCleanMempool !== false,
-              autoResumeMining: parsed.miningPrefs.autoResumeMining !== false
+              autoResumeMining: false
             }
-          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true }
+          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false }
       };
     }
 
@@ -2897,7 +2897,7 @@
 
       state.isAutoMining = false;
       state.isBusyMining = false;
-      state.userStoppedMining = false;
+      state.userStoppedMining = true;
 
       if (state.wallet && state.wallet.address) {
         ensureWalletVaultEntry(state.wallet);
@@ -3525,7 +3525,7 @@
         closeModal();
         renderDashboard();
         renderMiniLogBox();
-        if (isOnlineAndNodeConnected() && !state.userStoppedMining) {
+        if (isOnlineAndNodeConnected()) {
           await startAutoMiningWhenConnected(true);
         }
         setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
@@ -3544,7 +3544,7 @@
         closeModal();
         renderDashboard();
         renderMiniLogBox();
-        if (isOnlineAndNodeConnected() && !state.userStoppedMining) {
+        if (isOnlineAndNodeConnected()) {
           await startAutoMiningWhenConnected(true);
         }
         setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
@@ -3761,7 +3761,7 @@
           : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
       }
 
-      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true };
+      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false };
       const selEngine = document.getElementById("selSetEngineMode");
       const selBatch = document.getElementById("selSetBatchSize");
       const chkClean = document.getElementById("chkSetAutoCleanMempool");
@@ -3817,7 +3817,7 @@
         engineMode: selEngine ? selEngine.value : "auto",
         batchSize: selBatch ? Number(selBatch.value) || 600 : 600,
         autoCleanMempool: chkClean ? Boolean(chkClean.checked) : true,
-        autoResumeMining: true
+        autoResumeMining: false
       };
       await saveToStorage();
       setSettingsFeedback(t.setPrefsSaved, false);
@@ -3844,6 +3844,7 @@
     async function executeSendTransaction() {
       if (!state.wallet || !state.wallet.address) return;
       const t = STRINGS[state.lang] || STRINGS.en;
+      const wasAutoMiningBeforeSend = Boolean(state.isAutoMining);
       try {
         const toAddr = String(document.getElementById("inpSendTo").value || "").trim().toLowerCase();
         const amtRaw = String(document.getElementById("inpSendAmount").value || "").trim();
@@ -3925,7 +3926,7 @@
         state.isBusyMining = false;
         emitMinerHeartbeat();
         renderDashboard();
-        if (isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining) {
+        if (wasAutoMiningBeforeSend && isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining) {
           runAutoMineLoop();
         }
       }
@@ -4142,13 +4143,10 @@
       }
       state.isAutoMining = false;
       state.isBusyMining = false;
-      state.userStoppedMining = false;
+      state.userStoppedMining = true;
       state.onboardingPending = false;
       remoteNodeStats.connected = isOnlineAndNodeConnected();
       await syncWithRemoteNode(false);
-      if (isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining && !state.isBusyMining) {
-        await startAutoMiningWhenConnected(true);
-      }
       emitMinerHeartbeat();
       renderDashboard();
       renderMiniLogBox();
