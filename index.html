@@ -22,7 +22,7 @@
       user-select: none;
     }
 
-    input, textarea {
+    input, textarea, select {
       user-select: text;
     }
 
@@ -166,11 +166,6 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <div class="flex items-center rounded-full bg-slate-950/90 border border-slate-700/70 p-0.5">
-          <button id="btnLangEn" type="button" onclick="setLanguage('en')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition">EN</button>
-          <button id="btnLangId" type="button" onclick="setLanguage('id')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition">ID</button>
-        </div>
-
         <button id="btnTopSettings" type="button" onclick="openSettingsModal()" aria-label="App & Node Settings" class="w-8 h-8 rounded-full panel-dark hover:border-violet-400/50 flex items-center justify-center text-slate-300 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
@@ -186,7 +181,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span id="txtValidationLabel" class="text-[10px] font-semibold text-amber-300 truncate">Consensus & Validation Active</span>
+            <span id="txtValidationLabel" class="text-[10px] font-semibold text-amber-300 truncate">P2P Full Node & Consensus Active</span>
           </div>
           <div class="flex items-baseline gap-1.5 mt-0.5">
             <span id="valBalanceBit" class="mono text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">0.00000000</span>
@@ -195,7 +190,7 @@
           <div id="valBalanceUnits" class="mono text-[10px] text-slate-400 truncate">≈ 0 Units</div>
         </div>
         <span id="pillTopHashrate" class="mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-          0 H/s • PoW
+          0 H/s • P2P PoW
         </span>
       </div>
 
@@ -232,7 +227,7 @@
 
       <button id="btnCoinPillCaption" type="button" onclick="handleCoinTap()" class="mt-1.5 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 text-xs font-medium text-slate-200 transition">
         <span id="dotCoinStatus" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        <span id="txtCoinCaption">Tap coin to start mining</span>
+        <span id="txtCoinCaption">Tap coin to start P2P mining</span>
       </button>
 
       <div id="statusToast" class="mt-1 mono text-[10px] text-emerald-300 text-center truncate max-w-full min-h-[14px]"></div>
@@ -509,7 +504,7 @@
 
         <div class="panel-dark rounded-xl p-2 shrink-0">
           <div class="flex justify-between mono text-[9px] text-slate-400 mb-1">
-            <span>HASHRATE CURVE (H/s)</span>
+            <span id="lblCurveHeader">HASHRATE CURVE (H/s)</span>
             <span id="txtPeakHashrate" class="text-amber-300">Peak: 0 H/s</span>
           </div>
           <canvas id="canvasHashCurve" class="w-full h-16 rounded bg-slate-950/90 block"></canvas>
@@ -606,40 +601,50 @@
         </button>
       </div>
 
-      <!-- MODAL VIEW G: SETTINGS (MINING, NODE, STORAGE & TOOLS) -->
+      <!-- MODAL VIEW G: SETTINGS (LANGUAGE, MINING, NODE, STORAGE & TOOLS) -->
       <div id="modalViewSettings" class="hidden flex-1 flex flex-col justify-between py-2 gap-2 overflow-y-auto">
-        <div class="space-y-2.5 my-auto">
+        <div class="space-y-2 my-auto">
+          <!-- Language Selector (4 Languages, English First) -->
+          <div class="panel-dark rounded-xl p-2.5 space-y-1.5 border-amber-400/30">
+            <label id="lblSetLanguage" for="selSetLanguage" class="block text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              Language
+            </label>
+            <select id="selSetLanguage" onchange="setLanguage(this.value)" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-1.5 mono text-[11px] text-white">
+              <option value="en">English (EN)</option>
+              <option value="id">Bahasa Indonesia (ID)</option>
+              <option value="es">Español (ES)</option>
+              <option value="zh">中文 (ZH)</option>
+            </select>
+          </div>
+
           <!-- Node Endpoint Config -->
           <div class="panel-dark rounded-xl p-2.5 space-y-1.5 border-violet-400/30">
             <div class="flex items-center justify-between">
               <label id="lblSetNodeUrl" for="inpSetNodeUrl" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                Consensus Node URL
+                Optional Peer Relay URL
               </label>
               <span id="badgeNodeStatus" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
                 P2P Ready
               </span>
             </div>
             <div class="flex items-center gap-1.5">
-              <input id="inpSetNodeUrl" type="url" placeholder="http://127.0.0.1:3000" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-sky-200" />
-              <button id="btnSaveNodeUrl" type="button" onclick="saveNodeUrlFromSettings()" class="px-2.5 py-2 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-[10px] font-extrabold text-amber-300 shrink-0">
+              <input id="inpSetNodeUrl" type="url" placeholder="http://127.0.0.1:3000" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-1.5 mono text-[11px] text-sky-200" />
+              <button id="btnSaveNodeUrl" type="button" onclick="saveNodeUrlFromSettings()" class="px-2.5 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-[10px] font-extrabold text-amber-300 shrink-0">
                 Save
               </button>
             </div>
             <div class="flex items-center justify-between gap-1.5 pt-0.5">
               <button id="btnSyncNodeNow" type="button" onclick="triggerManualNodeSync()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-emerald-300">
-                Sync Node Now
+                Sync Peers
               </button>
               <button id="btnScanNodeUrl" type="button" onclick="discoverActiveNodeUrl()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-sky-300">
-                Auto Scan
-              </button>
-              <button id="btnResetLocalNode" type="button" onclick="resetChainToGenesisZero()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-rose-300">
-                Reset Block #0
+                Scan Peers
               </button>
             </div>
           </div>
 
           <!-- Mining Engine Config -->
-          <div class="panel-dark rounded-xl p-2.5 space-y-2">
+          <div class="panel-dark rounded-xl p-2.5 space-y-1.5">
             <div id="lblSetMiningTitle" class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
               Mining Engine Configuration
             </div>
@@ -665,7 +670,7 @@
                 </select>
               </div>
             </div>
-            <label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+            <label class="flex items-center justify-between gap-2 pt-0.5 cursor-pointer">
               <span id="lblSetAutoCleanMempool" class="text-[11px] text-slate-300">
                 Auto-prune invalid mempool tx
               </span>
@@ -811,7 +816,7 @@
         modalSendTitle: "Send Bit (BIT)",
         modalAboutTitle: "Bit (BIT) Coin Specs",
         aboutOverview: "About Bit (BIT)",
-        aboutDesc: "Bit (BIT) is a decentralized Proof-of-Work (dSHA256) peer-to-peer full node ledger with ECDSA P-256 signatures, longest valid chain consensus, and capped scarcity.",
+        aboutDesc: "Bit (BIT) is a decentralized Proof-of-Work (dSHA256) peer-to-peer full node ledger with ECDSA P-256 signatures, cumulative work consensus, and capped scarcity.",
         aboutMaxSupply: "Max Supply",
         aboutMaxSupplyVal: "2,100,000 BIT",
         aboutMaxSupplyUnits: "210,000,000,000,000 Units",
@@ -827,6 +832,7 @@
         currentAddr: "Active Address",
         copy: "Copy",
         copied: "Copied",
+        highlightCopyHint: "Text selected — long press to copy.",
         createBtn: "Create Wallet (12 Words)",
         signInBtn: "Sign In (12 Words / Private Key)",
         continueBtn: "Continue",
@@ -844,6 +850,9 @@
         histMinted: "Minted Supply",
         histCapLabel: "/ 2,100,000.00000000",
         histHeight: "Chain Height",
+        curveHeader: "HASHRATE CURVE (H/s)",
+        peakPrefix: "Peak:",
+        noBlocksMinedYet: "No blocks mined by active wallet yet.",
         closeBtn: "Close",
         sendRecipientLbl: "Recipient Address (bs:...)",
         sendAmountLbl: "Amount (BIT)",
@@ -864,21 +873,22 @@
         backupImported: "JSON backup imported.",
         errBackupFile: "Invalid JSON backup file.",
         errRecipient: "Invalid bs:... address or checksum.",
+        errSameSender: "Recipient address cannot be the same as sender address.",
         errAmount: "Enter a valid amount ≥ 0.00000001 BIT.",
         errFee: "Gas fee must be between 0.00000001 and 0.00000210 BIT.",
         errBalance: "Insufficient balance for amount + gas fee.",
         blockFound: "Valid Block #%d mined! Reward: +%s BIT",
         txConfirmed: "Tx mined in Block #%d! Auto Fee: %s BIT",
-        miningStopped: "Mining stopped. Stays stopped until restarted.",
+        miningStopped: "Mining stopped. Stays stopped until started again.",
         miningBlockedOffline: "Browser is offline (navigator.onLine = false).",
         nodeSyncedAutoStart: "P2P full node active & mining started.",
         nodeSyncedManualStart: "P2P peers & ledger synchronized!",
-        modalSettingsTitle: "P2P Node & Mining Settings",
+        modalSettingsTitle: "Settings • Language, P2P & Mining",
+        setLangLbl: "Language",
         setNodeUrlLbl: "Optional Peer Relay URL",
         setSaveBtn: "Save",
         setSyncNowBtn: "Sync Peers",
         setScanBtn: "Scan Peers",
-        setDefaultLocalBtn: "Reset Block #0",
         setMiningTitleLbl: "Mining Engine Configuration",
         setEngineModeLbl: "PoW Engine",
         setBatchSizeLbl: "Hash Batch / Tick",
@@ -915,7 +925,7 @@
         modalSendTitle: "Kirim Bit (BIT)",
         modalAboutTitle: "Tentang Koin Bit (BIT)",
         aboutOverview: "Deskripsi Singkat Bit",
-        aboutDesc: "Bit (BIT) adalah full node ledger Proof-of-Work (dSHA256) peer-to-peer terdesentralisasi dengan tanda tangan ECDSA P-256, konsensus rantai valid terpanjang, dan batas suplai ketat.",
+        aboutDesc: "Bit (BIT) adalah full node ledger Proof-of-Work (dSHA256) peer-to-peer terdesentralisasi dengan tanda tangan ECDSA P-256, konsensus bobot kerja kumulatif, dan batas suplai ketat.",
         aboutMaxSupply: "Max Suplai",
         aboutMaxSupplyVal: "2.100.000 BIT",
         aboutMaxSupplyUnits: "210.000.000.000.000 Unit",
@@ -931,6 +941,7 @@
         currentAddr: "Alamat Aktif",
         copy: "Salin",
         copied: "Tersalin",
+        highlightCopyHint: "Teks disorot — tekan lama lalu pilih Salin.",
         createBtn: "Buat Dompet (12 Kata)",
         signInBtn: "Masuk (12 Kata / Private Key)",
         continueBtn: "Lanjutkan",
@@ -948,6 +959,9 @@
         histMinted: "Suplai Tercetak",
         histCapLabel: "/ 2.100.000,00000000",
         histHeight: "Tinggi Blok",
+        curveHeader: "KURVA HASHRATE (H/s)",
+        peakPrefix: "Puncak:",
+        noBlocksMinedYet: "Belum ada blok yang ditambang oleh dompet aktif.",
         closeBtn: "Tutup",
         sendRecipientLbl: "Alamat Tujuan (bs:...)",
         sendAmountLbl: "Jumlah (BIT)",
@@ -968,21 +982,22 @@
         backupImported: "Cadangan JSON berhasil diimpor.",
         errBackupFile: "File cadangan JSON tidak valid.",
         errRecipient: "Alamat bs:... atau checksum tidak valid.",
+        errSameSender: "Alamat tujuan tidak boleh sama dengan alamat pengirim.",
         errAmount: "Masukkan jumlah valid ≥ 0,00000001 BIT.",
         errFee: "Gas fee harus antara 0.00000001 dan 0.00000210 BIT.",
         errBalance: "Saldo tidak cukup untuk jumlah + gas fee.",
         blockFound: "Blok Valid #%d ditambang! Reward: +%s BIT",
         txConfirmed: "Tx masuk Blok #%d! Fee Otomatis: %s BIT",
-        miningStopped: "Penambangan dihentikan. Tetap berhenti meski aktif di jaringan P2P hingga dijalankan ulang.",
+        miningStopped: "Penambangan dihentikan. Tetap berhenti hingga dijalankan ulang.",
         miningBlockedOffline: "Perangkat sedang offline (navigator.onLine = false).",
-        nodeSyncedAutoStart: "Full node P2P aktif! Penambangan berjalan.",
+        nodeSyncedAutoStart: "Full node P2P aktif & penambangan berjalan.",
         nodeSyncedManualStart: "Peer P2P & ledger tersinkronisasi!",
-        modalSettingsTitle: "Pengaturan Node P2P & Mining",
+        modalSettingsTitle: "Pengaturan • Bahasa, P2P & Mining",
+        setLangLbl: "Bahasa",
         setNodeUrlLbl: "URL Peer Relay Opsional",
         setSaveBtn: "Simpan",
         setSyncNowBtn: "Sinkron Peer",
         setScanBtn: "Pindai Peer",
-        setDefaultLocalBtn: "Reset Blok #0",
         setMiningTitleLbl: "Konfigurasi Mesin Mining",
         setEngineModeLbl: "Mesin PoW",
         setBatchSizeLbl: "Batch Hash / Tick",
@@ -999,11 +1014,238 @@
         setMempoolCleared: "Antrean mempool dibersihkan.",
         setPrefsSaved: "Konfigurasi mining disimpan.",
         setAuditOk: "Rantai & saldo valid (%d blok)."
+      },
+      es: {
+        appTitle: "Bit Miner",
+        validationActive: "Nodo Completo P2P y Consenso Activos",
+        readyTag: "P2P PoW",
+        miningTag: "Minando",
+        coinIdle: "Toca la moneda para iniciar minería P2P",
+        coinActive: "Minando dSHA256 • Toca para detener",
+        statHashrate: "Hashrate",
+        statUptime: "Activo • Dif 18",
+        mineOne: "Minar 1 Bloque (Eco)",
+        stopBtn: "Detener Minería",
+        navWallet: "Billetera / 12p",
+        navHistory: "Historial",
+        navSend: "Enviar BIT",
+        modalWalletTitle: "Billetera Bit • 12 Palabras",
+        modalHistoryTitle: "Historial, Curva y Log PoW",
+        modalSendTitle: "Enviar Bit (BIT)",
+        modalAboutTitle: "Especificaciones de Bit (BIT)",
+        aboutOverview: "Acerca de Bit (BIT)",
+        aboutDesc: "Bit (BIT) es un libro mayor peer-to-peer de nodo completo con Prueba de Trabajo (dSHA256), firmas ECDSA P-256, consenso de trabajo acumulado y suministro limitado.",
+        aboutMaxSupply: "Suministro Máx.",
+        aboutMaxSupplyVal: "2,100,000 BIT",
+        aboutMaxSupplyUnits: "210,000,000,000,000 Unidades",
+        aboutBlockReward: "Recompensa de Bloque",
+        aboutRewardSub: "Subsidio PoW inicial",
+        aboutHalving: "Calendario de Halving",
+        aboutHalvingVal: "Cada 2,100 Bloques",
+        aboutHalvingSub: "La recompensa baja 50%",
+        aboutGasFee: "Comisión de Red",
+        aboutGasFeeVal: "Auto (0.00000001 BIT)",
+        aboutCloseBtn: "Entendido",
+        welcomeDesc: "Crea una nueva billetera Bit de 12 palabras o inicia sesión con una frase de 12 palabras o clave privada.",
+        currentAddr: "Dirección Activa",
+        copy: "Copiar",
+        copied: "Copiado",
+        highlightCopyHint: "Texto seleccionado — mantén pulsado para copiar.",
+        createBtn: "Crear Billetera (12 Palabras)",
+        signInBtn: "Iniciar Sesión (12 Palabras / Clave)",
+        continueBtn: "Continuar",
+        backBtn: "← Atrás",
+        new12Btn: "12 Palabras Nuevas",
+        sample12Btn: "Ejemplo 12p",
+        genPhraseLbl: "Frase de 12 Palabras",
+        savePhraseHint: "Anota o copia estas 12 palabras de forma segura antes de verificar.",
+        verifyCreateBtn: "Verificar y Entrar",
+        paste12Lbl: "Pega la frase de 12 palabras o clave privada",
+        paste12Ph: "12 palabras O hex (64/128 car) / WIF / PEM / clave",
+        exportJsonBtn: "Exportar JSON",
+        importJsonBtn: "Importar JSON",
+        verifySignInBtn: "Verificar e Iniciar",
+        histMinted: "Suministro Acuñado",
+        histCapLabel: "/ 2,100,000.00000000",
+        histHeight: "Altura de Cadena",
+        curveHeader: "CURVA DE HASHRATE (H/s)",
+        peakPrefix: "Pico:",
+        noBlocksMinedYet: "Aún no hay bloques minados por la billetera activa.",
+        closeBtn: "Cerrar",
+        sendRecipientLbl: "Dirección Destino (bs:...)",
+        sendAmountLbl: "Cantidad (BIT)",
+        sendFeeLbl: "Gas (Auto • 0.000000.. BIT)",
+        availableLbl: "Disponible:",
+        submitSendBtn: "Transmitir y Minar Tx",
+        walletDetailsTitle: "Credenciales y Claves",
+        walletDetailsHint: "Mantén tu frase de 12 palabras y clave privada en secreto y respaldadas. Comparte solo tu dirección (bs:...) para recibir BIT.",
+        detailPhraseLbl: "Frase de 12 Palabras",
+        detailPrivKeyLbl: "Clave Privada (Hex)",
+        detailAddressLbl: "Dirección de Billetera",
+        switchWalletBtn: "Crear / Cambiar",
+        doneBtn: "Listo",
+        noPhraseImported: "(Importada por clave privada — sin frase de 12 palabras)",
+        err12Words: "Ingresa una frase de 12 palabras o clave privada válida.",
+        walletReady: "Billetera activa:",
+        backupExported: "Respaldo JSON exportado.",
+        backupImported: "Respaldo JSON importado.",
+        errBackupFile: "Archivo de respaldo JSON no válido.",
+        errRecipient: "Dirección bs:... o checksum no válido.",
+        errSameSender: "La dirección destino no puede ser igual a la del remitente.",
+        errAmount: "Ingresa una cantidad válida ≥ 0.00000001 BIT.",
+        errFee: "La comisión debe estar entre 0.00000001 y 0.00000210 BIT.",
+        errBalance: "Saldo insuficiente para cantidad + comisión.",
+        blockFound: "¡Bloque Válido #%d minado! Recompensa: +%s BIT",
+        txConfirmed: "¡Tx minada en Bloque #%d! Comisión Auto: %s BIT",
+        miningStopped: "Minería detenida. Seguirá detenida hasta iniciarla de nuevo.",
+        miningBlockedOffline: "El navegador está sin conexión (navigator.onLine = false).",
+        nodeSyncedAutoStart: "Nodo completo P2P activo y minería iniciada.",
+        nodeSyncedManualStart: "¡Pares P2P y libro mayor sincronizados!",
+        modalSettingsTitle: "Ajustes • Idioma, P2P y Minería",
+        setLangLbl: "Idioma",
+        setNodeUrlLbl: "URL de Relay Peer Opcional",
+        setSaveBtn: "Guardar",
+        setSyncNowBtn: "Sincronizar",
+        setScanBtn: "Buscar Pares",
+        setMiningTitleLbl: "Configuración del Motor de Minería",
+        setEngineModeLbl: "Motor PoW",
+        setBatchSizeLbl: "Lote Hash / Tick",
+        setAutoCleanLbl: "Limpiar tx inválidas del mempool",
+        setToolsTitleLbl: "Herramientas de Ledger y Billetera",
+        setClearMempoolBtn: "Limpiar Mempool",
+        setExportJsonBtn: "Exportar Respaldo JSON",
+        setImportJsonBtn: "Importar Respaldo JSON",
+        setOpenWalletBtn: "Crear / Cambiar Billetera",
+        setVerifyChainBtn: "Verificar Cadena y Saldo",
+        setNodeConnected: "P2P Activo",
+        setNodeOffline: "Malla P2P",
+        setNodeSaved: "URL de peer guardada. Malla P2P activa.",
+        setMempoolCleared: "Mempool pendiente limpiado.",
+        setPrefsSaved: "Preferencias de minería guardadas.",
+        setAuditOk: "Cadena y saldo verificados (%d bloques)."
+      },
+      zh: {
+        appTitle: "Bit Miner",
+        validationActive: "P2P 全节点与共识已激活",
+        readyTag: "P2P PoW",
+        miningTag: "挖矿中",
+        coinIdle: "点击硬币开始 P2P 挖矿",
+        coinActive: "dSHA256 挖矿中 • 点击停止",
+        statHashrate: "算力",
+        statUptime: "运行时长 • 难度 18",
+        mineOne: "挖 1 个区块 (节能)",
+        stopBtn: "停止挖矿",
+        navWallet: "钱包 / 12词",
+        navHistory: "历史",
+        navSend: "发送 BIT",
+        modalWalletTitle: "Bit 钱包 • 12 助记词",
+        modalHistoryTitle: "历史、算力曲线与日志",
+        modalSendTitle: "发送 Bit (BIT)",
+        modalAboutTitle: "Bit (BIT) 代币参数",
+        aboutOverview: "关于 Bit (BIT)",
+        aboutDesc: "Bit (BIT) 是一种基于 dSHA256 工作量证明的点对点全节点账本，采用 ECDSA P-256 签名、累计工作量共识与总量上限机制。",
+        aboutMaxSupply: "最大供应量",
+        aboutMaxSupplyVal: "2,100,000 BIT",
+        aboutMaxSupplyUnits: "210,000,000,000,000 最小单位",
+        aboutBlockReward: "区块奖励",
+        aboutRewardSub: "初始 PoW 区块补贴",
+        aboutHalving: "减半周期",
+        aboutHalvingVal: "每 2,100 个区块",
+        aboutHalvingSub: "奖励减半 50%",
+        aboutGasFee: "网络 Gas 费",
+        aboutGasFeeVal: "自动 (0.00000001 BIT)",
+        aboutCloseBtn: "知道了",
+        welcomeDesc: "创建新的 12 词 Bit 钱包，或使用现有 12 词助记词或私钥登录。",
+        currentAddr: "当前地址",
+        copy: "复制",
+        copied: "已复制",
+        highlightCopyHint: "已选中文本 — 长按即可复制。",
+        createBtn: "创建钱包 (12 词)",
+        signInBtn: "登录 (12 词 / 私钥)",
+        continueBtn: "继续",
+        backBtn: "← 返回",
+        new12Btn: "生成新 12 词",
+        sample12Btn: "示例 12 词",
+        genPhraseLbl: "12 词助记词",
+        savePhraseHint: "验证前请安全记录或复制这 12 个词。",
+        verifyCreateBtn: "验证并进入主页",
+        paste12Lbl: "粘贴 12 词助记词或私钥",
+        paste12Ph: "12 个词 或 hex (64/128位) / WIF / PEM / 密钥",
+        exportJsonBtn: "导出 JSON",
+        importJsonBtn: "导入 JSON",
+        verifySignInBtn: "验证并登录",
+        histMinted: "已铸造供应",
+        histCapLabel: "/ 2,100,000.00000000",
+        histHeight: "区块高度",
+        curveHeader: "算力曲线 (H/s)",
+        peakPrefix: "峰值:",
+        noBlocksMinedYet: "当前钱包尚未挖出任何区块。",
+        closeBtn: "关闭",
+        sendRecipientLbl: "接收地址 (bs:...)",
+        sendAmountLbl: "金额 (BIT)",
+        sendFeeLbl: "Gas (自动 • 0.000000.. BIT)",
+        availableLbl: "可用余额:",
+        submitSendBtn: "广播并打包交易",
+        walletDetailsTitle: "钱包凭证与密钥",
+        walletDetailsHint: "请妥善保管并保密您的 12 词助记词和私钥。接收 BIT 时仅分享钱包地址 (bs:...)。",
+        detailPhraseLbl: "12 词助记词",
+        detailPrivKeyLbl: "私钥 (Hex)",
+        detailAddressLbl: "钱包地址",
+        switchWalletBtn: "创建 / 切换",
+        doneBtn: "完成",
+        noPhraseImported: "(通过私钥导入 — 无 12 词助记词)",
+        err12Words: "请输入 12 词助记词或有效的私钥。",
+        walletReady: "当前钱包:",
+        backupExported: "JSON 备份已导出。",
+        backupImported: "JSON 备份已导入。",
+        errBackupFile: "无效的 JSON 备份文件。",
+        errRecipient: "无效的 bs:... 地址或校验码。",
+        errSameSender: "接收地址不能与发送地址相同。",
+        errAmount: "请输入有效金额 ≥ 0.00000001 BIT。",
+        errFee: "Gas 费必须在 0.00000001 至 0.00000210 BIT 之间。",
+        errBalance: "余额不足以支付金额与 Gas 费。",
+        blockFound: "已挖出有效区块 #%d！奖励: +%s BIT",
+        txConfirmed: "交易已打包进区块 #%d！自动手续费: %s BIT",
+        miningStopped: "已停止挖矿。在重新启动前将保持停止。",
+        miningBlockedOffline: "浏览器处于离线状态 (navigator.onLine = false)。",
+        nodeSyncedAutoStart: "P2P 全节点已激活并开始挖矿。",
+        nodeSyncedManualStart: "P2P 节点与账本已同步！",
+        modalSettingsTitle: "设置 • 语言、P2P 与挖矿",
+        setLangLbl: "语言",
+        setNodeUrlLbl: "可选 Peer 中继地址",
+        setSaveBtn: "保存",
+        setSyncNowBtn: "同步节点",
+        setScanBtn: "扫描节点",
+        setMiningTitleLbl: "挖矿引擎配置",
+        setEngineModeLbl: "PoW 引擎",
+        setBatchSizeLbl: "单次哈希批次",
+        setAutoCleanLbl: "自动清理无效交易池",
+        setToolsTitleLbl: "账本与钱包工具",
+        setClearMempoolBtn: "清空交易池",
+        setExportJsonBtn: "导出 JSON 备份",
+        setImportJsonBtn: "导入 JSON 备份",
+        setOpenWalletBtn: "创建 / 切换钱包",
+        setVerifyChainBtn: "校验区块链与余额",
+        setNodeConnected: "P2P 在线",
+        setNodeOffline: "P2P 网格",
+        setNodeSaved: "节点地址已保存，P2P 网格已启用。",
+        setMempoolCleared: "待处理交易池已清空。",
+        setPrefsSaved: "挖矿配置已保存。",
+        setAuditOk: "区块链与账本校验通过 (%d 个区块)。"
       }
     };
 
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
+
+    function escapeHtmlText(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     function toHex(uint8Arr) {
       let out = "";
@@ -1072,6 +1314,30 @@
       return toHex(h2);
     }
 
+    async function pbkdf2Hex(secretStr, saltStr, iterations = 120000, keyLenBytes = 32) {
+      if (!crypto.subtle) {
+        return dsha256Hex(`${saltStr}:${secretStr}`);
+      }
+      const baseKey = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(String(secretStr)),
+        "PBKDF2",
+        false,
+        ["deriveBits"]
+      );
+      const bits = await crypto.subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          salt: encoder.encode(String(saltStr)),
+          iterations,
+          hash: "SHA-256"
+        },
+        baseKey,
+        keyLenBytes * 8
+      );
+      return toHex(new Uint8Array(bits));
+    }
+
     function getOrCreateStorageSaltHex() {
       let saltHex = localStorage.getItem(ENC_SALT_KEY);
       if (!saltHex || !/^[0-9a-f]{32}$/.test(saltHex)) {
@@ -1099,7 +1365,7 @@
         {
           name: "PBKDF2",
           salt: fromHex(saltHex),
-          iterations: 100000,
+          iterations: 150000,
           hash: "SHA-256"
         },
         baseKey,
@@ -1338,6 +1604,15 @@
       if (!txPayload.signatureHex || !txPayload.senderPubKeyHex) {
         return false;
       }
+      if (!/^[0-9a-f]{64,}$/i.test(String(txPayload.signatureHex))) return false;
+      if (!/^[0-9a-f]{64,}$/i.test(String(txPayload.senderPubKeyHex))) return false;
+      if (!/^[0-9a-f]{8,}$/i.test(String(txPayload.txNonce || ""))) return false;
+      if (!(await validateBitAddress(txPayload.from)) || !(await validateBitAddress(txPayload.to))) {
+        return false;
+      }
+      if (String(txPayload.from).trim().toLowerCase() === String(txPayload.to).trim().toLowerCase()) {
+        return false;
+      }
       try {
         if (!crypto.subtle) return false;
         const pubKey = await crypto.subtle.importKey(
@@ -1371,7 +1646,7 @@
         .split(/[\s,;]+/)
         .filter(Boolean);
       if (words.length !== 12) {
-        throw new Error(STRINGS[state.lang].err12Words);
+        throw new Error((STRINGS[state.lang] || STRINGS.en).err12Words);
       }
       return words.join(" ");
     }
@@ -1380,7 +1655,7 @@
       const cleanHex = String(rawPrivHex || "").trim().toLowerCase().replace(/^0x/, "");
       const privKeyHex = /^[0-9a-f]{64}$/.test(cleanHex)
         ? cleanHex
-        : await dsha256Hex("BIT_PRIV_NORM:" + cleanHex);
+        : await pbkdf2Hex(cleanHex, "BIT_PRIV_NORM_V2", 100000, 32);
       const pubKeyHex = await dsha256Hex("BIT_ED_DERIVE_PUB:" + privKeyHex);
       const digest32 = (await dsha256Hex("BIT_ADDR_32:" + pubKeyHex)).slice(0, 32);
       const checksum6 = (await dsha256Hex("BIT_ADDR_CHK:" + digest32)).slice(0, 6);
@@ -1396,22 +1671,23 @@
 
     async function deriveWalletFrom12Phrase(rawPhrase) {
       const phrase = sanitize12Phrase(rawPhrase);
-      const privKeyHex = await dsha256Hex("BIT_ED_DERIVE_PRIV:" + phrase);
+      const privKeyHex = await pbkdf2Hex(phrase, "BIT_ED_DERIVE_PRIV_V2", 120000, 32);
       return buildWalletFromPrivateHex(privKeyHex, "passphrase_12", phrase);
     }
 
     async function parsePrivateKeyInputToHex(rawInput) {
+      const t = STRINGS[state.lang] || STRINGS.en;
       const trimmed = String(rawInput || "").trim();
-      if (!trimmed) throw new Error(STRINGS[state.lang].err12Words);
+      if (!trimmed) throw new Error(t.err12Words);
 
       if (trimmed.includes("-----BEGIN") && trimmed.includes("PRIVATE KEY-----")) {
         const body = trimmed
           .replace(/-----BEGIN [^-]+-----/g, "")
           .replace(/-----END [^-]+-----/g, "")
           .replace(/\s+/g, "");
-        if (body.length < 16) throw new Error(STRINGS[state.lang].err12Words);
+        if (body.length < 16) throw new Error(t.err12Words);
         const decodedHex = fromBase64ToHex(body);
-        return decodedHex || dsha256Hex("BIT_PEM_PRIV:" + body);
+        return decodedHex || pbkdf2Hex(body, "BIT_PEM_PRIV_V2", 100000, 32);
       }
 
       const hexCandidate = trimmed.replace(/^(0x|hex:)/i, "").replace(/[^0-9a-fA-F]/g, "");
@@ -1433,15 +1709,16 @@
       if (!/\s/.test(trimmed) && trimmed.length >= 16) {
         const b64Hex = fromBase64ToHex(trimmed);
         if (b64Hex) return b64Hex;
-        return dsha256Hex("BIT_RAW_PRIV:" + trimmed);
+        return pbkdf2Hex(trimmed, "BIT_RAW_PRIV_V2", 100000, 32);
       }
 
-      throw new Error(STRINGS[state.lang].err12Words);
+      throw new Error(t.err12Words);
     }
 
     async function deriveWalletFromSignInInput(rawInput) {
+      const t = STRINGS[state.lang] || STRINGS.en;
       const trimmed = String(rawInput || "").trim();
-      if (!trimmed) throw new Error(STRINGS[state.lang].err12Words);
+      if (!trimmed) throw new Error(t.err12Words);
 
       if (!trimmed.includes("-----BEGIN")) {
         const words = trimmed.toLowerCase().split(/[\s,;]+/).filter(Boolean);
@@ -1575,6 +1852,17 @@
       return MAX_TARGET_256 >> BigInt(safeDiff);
     }
 
+    function computeChainCumulativeWork(chainArr) {
+      if (!Array.isArray(chainArr) || chainArr.length <= 1) return 0n;
+      let totalWork = 0n;
+      for (let i = 1; i < chainArr.length; i++) {
+        const blk = chainArr[i];
+        const d = Math.min(250, Math.max(1, Number(blk && blk.difficulty) || BASE_DIFFICULTY));
+        totalWork += (1n << BigInt(d));
+      }
+      return totalWork;
+    }
+
     function buildPowHeaderPrefix(blk) {
       const blkDiff = typeof blk.difficulty === "number" ? blk.difficulty : BASE_DIFFICULTY;
       return JSON.stringify({
@@ -1607,7 +1895,29 @@
       return BigInt("0x" + computed) <= target;
     }
 
+    let cachedLedgerChainRef = null;
+    let cachedLedgerChainLen = -1;
+    let cachedLedgerTipHash = "";
+    let cachedLedgerResult = null;
+
+    function invalidateLedgerCache() {
+      cachedLedgerChainRef = null;
+      cachedLedgerChainLen = -1;
+      cachedLedgerTipHash = "";
+      cachedLedgerResult = null;
+    }
+
     function auditChainBalancesAndReplay(chainArr) {
+      const tipHash = Array.isArray(chainArr) && chainArr.length > 0 ? String(chainArr[chainArr.length - 1]?.hash || "") : "";
+      if (
+        cachedLedgerResult &&
+        cachedLedgerChainRef === chainArr &&
+        cachedLedgerChainLen === chainArr.length &&
+        cachedLedgerTipHash === tipHash
+      ) {
+        return cachedLedgerResult;
+      }
+
       const balances = new Map();
       let mintedTotal = 0n;
 
@@ -1621,7 +1931,12 @@
       for (let i = 1; i < chainArr.length; i++) {
         const b = chainArr[i];
         if (!b || typeof b !== "object") {
-          return { ok: false, badIndex: i, reason: "malformed_block", balances };
+          const failRes = { ok: false, badIndex: i, reason: "malformed_block", balances, mintedTotal };
+          cachedLedgerChainRef = chainArr;
+          cachedLedgerChainLen = chainArr.length;
+          cachedLedgerTipHash = tipHash;
+          cachedLedgerResult = failRes;
+          return failRes;
         }
 
         const rew = BigInt(b.rewardUnits || "0");
@@ -1629,12 +1944,22 @@
         const expectedRew = calculateBlockRewardUnits(i, mintedTotal);
 
         if (rew < 0n || rew > expectedRew) {
-          return { ok: false, badIndex: i, reason: "invalid_block_reward", balances };
+          const failRes = { ok: false, badIndex: i, reason: "invalid_block_reward", balances, mintedTotal };
+          cachedLedgerChainRef = chainArr;
+          cachedLedgerChainLen = chainArr.length;
+          cachedLedgerTipHash = tipHash;
+          cachedLedgerResult = failRes;
+          return failRes;
         }
 
         mintedTotal += rew;
         if (mintedTotal > MAX_SUPPLY_UNITS) {
-          return { ok: false, badIndex: i, reason: "supply_cap_exceeded", balances };
+          const failRes = { ok: false, badIndex: i, reason: "supply_cap_exceeded", balances, mintedTotal };
+          cachedLedgerChainRef = chainArr;
+          cachedLedgerChainLen = chainArr.length;
+          cachedLedgerTipHash = tipHash;
+          cachedLedgerResult = failRes;
+          return failRes;
         }
 
         const miner = String(b.miner || "").trim().toLowerCase();
@@ -1647,16 +1972,31 @@
           const txFee = BigInt(b.tx.feeUnits || "0");
 
           if (!txFrom || !txTo || txFrom === txTo || amt < 1n || txFee < MIN_FEE_UNITS || txFee > MAX_FEE_UNITS) {
-            return { ok: false, badIndex: i, reason: "invalid_tx_fields", balances };
+            const failRes = { ok: false, badIndex: i, reason: "invalid_tx_fields", balances, mintedTotal };
+            cachedLedgerChainRef = chainArr;
+            cachedLedgerChainLen = chainArr.length;
+            cachedLedgerTipHash = tipHash;
+            cachedLedgerResult = failRes;
+            return failRes;
           }
           if (fee !== txFee) {
-            return { ok: false, badIndex: i, reason: "fee_mismatch", balances };
+            const failRes = { ok: false, badIndex: i, reason: "fee_mismatch", balances, mintedTotal };
+            cachedLedgerChainRef = chainArr;
+            cachedLedgerChainLen = chainArr.length;
+            cachedLedgerTipHash = tipHash;
+            cachedLedgerResult = failRes;
+            return failRes;
           }
 
           const senderCurr = balances.get(txFrom) || 0n;
           const totalSpend = amt + txFee;
           if (senderCurr < totalSpend) {
-            return { ok: false, badIndex: i, reason: "overspend_at_block_" + i, balances };
+            const failRes = { ok: false, badIndex: i, reason: "overspend_at_block_" + i, balances, mintedTotal };
+            cachedLedgerChainRef = chainArr;
+            cachedLedgerChainLen = chainArr.length;
+            cachedLedgerTipHash = tipHash;
+            cachedLedgerResult = failRes;
+            return failRes;
           }
 
           balances.set(txFrom, senderCurr - totalSpend);
@@ -1666,7 +2006,12 @@
           }
         } else {
           if (fee !== 0n) {
-            return { ok: false, badIndex: i, reason: "unexpected_fee_without_tx", balances };
+            const failRes = { ok: false, badIndex: i, reason: "unexpected_fee_without_tx", balances, mintedTotal };
+            cachedLedgerChainRef = chainArr;
+            cachedLedgerChainLen = chainArr.length;
+            cachedLedgerTipHash = tipHash;
+            cachedLedgerResult = failRes;
+            return failRes;
           }
           if (miner && miner !== "genesis") {
             addBal(miner, rew);
@@ -1674,7 +2019,12 @@
         }
       }
 
-      return { ok: true, badIndex: -1, reason: "ok", balances };
+      const okRes = { ok: true, badIndex: -1, reason: "ok", balances, mintedTotal };
+      cachedLedgerChainRef = chainArr;
+      cachedLedgerChainLen = chainArr.length;
+      cachedLedgerTipHash = tipHash;
+      cachedLedgerResult = okRes;
+      return okRes;
     }
 
     async function verifyChainIntegrityStrict(chainArr) {
@@ -1693,12 +2043,19 @@
         return { valid: false, badIndex: 0, reason: "invalid_genesis" };
       }
 
+      const nowSec = Math.floor(Date.now() / 1000);
       const seenTxIds = new Set();
+      const seenTxNonces = new Set();
+
       for (let i = 1; i < chainArr.length; i++) {
         const curr = chainArr[i];
         const prev = chainArr[i - 1];
         if (!curr || curr.index !== i || curr.prevHash !== prev.hash) {
           return { valid: false, badIndex: i, reason: "broken_link" };
+        }
+        const ts = Number(curr.timestamp || 0);
+        if (!Number.isFinite(ts) || ts < Number(prev.timestamp || 0) - 300 || ts > nowSec + 300) {
+          return { valid: false, badIndex: i, reason: "invalid_block_timestamp" };
         }
         const powOk = await verifyPowTargetForBlock(curr);
         if (!powOk) {
@@ -1706,11 +2063,18 @@
         }
         if (curr.tx && typeof curr.tx === "object") {
           const txId = String(curr.tx.txId || "");
+          const txNonceKey = `${String(curr.tx.from || "").toLowerCase()}:${String(curr.tx.txNonce || "")}`;
           if (txId) {
             if (seenTxIds.has(txId)) {
               return { valid: false, badIndex: i, reason: "duplicate_tx" };
             }
             seenTxIds.add(txId);
+          }
+          if (curr.tx.txNonce) {
+            if (seenTxNonces.has(txNonceKey)) {
+              return { valid: false, badIndex: i, reason: "duplicate_tx_nonce" };
+            }
+            seenTxNonces.add(txNonceKey);
           }
           const sigOk = await verifyTransactionSignature(curr.tx);
           if (!sigOk) {
@@ -1773,7 +2137,7 @@
         engineMode: "auto",
         batchSize: 600,
         autoCleanMempool: true,
-        autoResumeMining: true
+        autoResumeMining: false
       }
     };
 
@@ -1893,11 +2257,11 @@
       broadcastSyncMessage("peer_discovery_ping", { nodeUrl: getNormalizedNodeUrl() });
 
       if (!candidates.length) {
-        setSettingsFeedback(`${t.setNodeOffline} (${Object.keys(peerActiveMiners).length} local peers)`, false);
+        setSettingsFeedback(`${t.setNodeOffline} (${Object.keys(peerActiveMiners).length} peers)`, false);
         return null;
       }
 
-      setSettingsFeedback("Scanning P2P peers...", false);
+      setSettingsFeedback("...", false);
       let foundPeer = null;
       for (const candidate of candidates) {
         const data = await fetchNodeChainData(candidate);
@@ -1915,7 +2279,7 @@
         return foundPeer;
       }
 
-      setSettingsFeedback(`${t.setNodeOffline} (0 HTTP peers, P2P mesh active)`, false);
+      setSettingsFeedback(`${t.setNodeOffline} (0 HTTP peers)`, false);
       return null;
     }
 
@@ -1954,7 +2318,7 @@
       emitMinerHeartbeat();
       renderDashboard();
       if (announce) {
-        const msg = STRINGS[state.lang].nodeSyncedAutoStart;
+        const msg = (STRINGS[state.lang] || STRINGS.en).nodeSyncedAutoStart;
         pushPowLog(msg);
         setToast(msg, false);
       }
@@ -1963,11 +2327,12 @@
     }
 
     async function syncWithRemoteNode(notifyManualStartWarning = false) {
+      const t = STRINGS[state.lang] || STRINGS.en;
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         remoteNodeStats.connected = false;
         if (state.isAutoMining || state.isBusyMining) {
           stopContinuousMining(false, false);
-          setToast(STRINGS[state.lang].miningBlockedOffline, true);
+          setToast(t.miningBlockedOffline, true);
         }
         renderDashboard();
         return false;
@@ -1998,12 +2363,17 @@
 
           if (remoteChain && remoteChain.length > 0) {
             const remoteCheck = await verifyChainIntegrityStrict(remoteChain);
-            if (remoteCheck.valid && remoteChain.length > state.chain.length) {
-              state.chain = remoteChain;
-              broadcastSyncMessage("chain_synced", { chain: state.chain });
-            } else if (state.chain.length > remoteChain.length) {
-              for (let i = remoteChain.length; i < state.chain.length; i++) {
-                pushBlockToRemoteNode(state.chain[i]).catch(() => {});
+            if (remoteCheck.valid) {
+              const localWork = computeChainCumulativeWork(state.chain);
+              const remoteWork = computeChainCumulativeWork(remoteChain);
+              if (remoteWork > localWork || (remoteWork === localWork && remoteChain.length > state.chain.length)) {
+                state.chain = remoteChain;
+                invalidateLedgerCache();
+                broadcastSyncMessage("chain_synced", { chain: state.chain });
+              } else if (state.chain.length > remoteChain.length) {
+                for (let i = remoteChain.length; i < state.chain.length; i++) {
+                  pushBlockToRemoteNode(state.chain[i]).catch(() => {});
+                }
               }
             }
           }
@@ -2025,7 +2395,7 @@
       await saveToStorage();
 
       if (notifyManualStartWarning) {
-        const msg = STRINGS[state.lang].nodeSyncedManualStart;
+        const msg = t.nodeSyncedManualStart;
         pushPowLog(`P2P full node synced at height #${Math.max(0, state.chain.length - 1)}.`);
         setToast(msg, false);
       }
@@ -2143,11 +2513,18 @@
         return;
       }
       const confirmedTxIds = new Set();
+      const confirmedTxNonces = new Set();
       for (let i = 1; i < state.chain.length; i++) {
         const tx = state.chain[i] && state.chain[i].tx;
         if (tx && tx.txId) confirmedTxIds.add(String(tx.txId));
+        if (tx && tx.txNonce) confirmedTxNonces.add(`${String(tx.from || "").toLowerCase()}:${String(tx.txNonce)}`);
       }
-      state.mempool = state.mempool.filter((tx) => tx && tx.txId && !confirmedTxIds.has(String(tx.txId)));
+      state.mempool = state.mempool.filter((tx) => {
+        if (!tx || !tx.txId) return false;
+        if (confirmedTxIds.has(String(tx.txId))) return false;
+        if (tx.txNonce && confirmedTxNonces.has(`${String(tx.from || "").toLowerCase()}:${String(tx.txNonce)}`)) return false;
+        return true;
+      });
     }
 
     async function enqueueVerifiedTransaction(txPayload) {
@@ -2166,11 +2543,18 @@
         throw new Error("INVALID_TX_FIELDS");
       }
       const senderBal = getBalanceUnits(txFrom);
-      if (senderBal < amt + fee) {
+      const pendingFromSameSender = state.mempool
+        .filter((m) => m && String(m.from || "").trim().toLowerCase() === txFrom && String(m.txId) !== String(txPayload.txId))
+        .reduce((acc, m) => acc + BigInt(m.amountUnits || "0") + BigInt(m.feeUnits || "0"), 0n);
+
+      if (senderBal < amt + fee + pendingFromSameSender) {
         throw new Error("INSUFFICIENT_BALANCE");
       }
       pruneMempoolAgainstChain();
-      const exists = state.mempool.some((m) => String(m.txId) === String(txPayload.txId));
+      const exists = state.mempool.some((m) =>
+        String(m.txId) === String(txPayload.txId) ||
+        (txPayload.txNonce && String(m.txNonce) === String(txPayload.txNonce) && String(m.from || "").toLowerCase() === txFrom)
+      );
       if (!exists) {
         state.mempool.push(txPayload);
       }
@@ -2265,7 +2649,7 @@
       }
       const recent = state.powLogs.slice(-4);
       miniBox.innerHTML = recent
-        .map((l) => `<div class="truncate">${l.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`)
+        .map((l) => `<div class="truncate">${escapeHtmlText(l)}</div>`)
         .join("");
       miniBox.scrollTop = miniBox.scrollHeight;
     }
@@ -2433,6 +2817,7 @@
               fallbackLoopActive = false;
               recordHashrateSample(finalRate);
               state.chain.push(candidate);
+              invalidateLedgerCache();
               pruneMempoolAgainstChain();
               broadcastSyncMessage("block_mined", { block: candidate });
               pushBlockToRemoteNode(candidate).catch(() => {});
@@ -2497,6 +2882,10 @@
     }
 
     function getTotalMintedUnits() {
+      const ledger = auditChainBalancesAndReplay(state.chain);
+      if (ledger && ledger.ok && typeof ledger.mintedTotal === "bigint") {
+        return ledger.mintedTotal;
+      }
       let sum = 0n;
       for (let i = 1; i < state.chain.length; i++) {
         sum += BigInt(state.chain[i].rewardUnits || "0");
@@ -2549,7 +2938,7 @@
         hashrateCurve: Array.isArray(state.hashrateCurve) ? state.hashrateCurve.slice(-20) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         powLogs: Array.isArray(state.powLogs) ? state.powLogs.slice(-40) : [],
         uptimeSeconds: Number(state.uptimeSeconds) || 0,
-        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true })
+        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false })
       });
     }
 
@@ -2607,55 +2996,6 @@
 
     async function saveToStorage() {
       return saveStorageHardened();
-    }
-
-    async function resetChainToGenesisZero() {
-      stopContinuousMining(true, true);
-      for (const k of LEGACY_STORAGE_KEYS) {
-        try { localStorage.removeItem(k); } catch (_) {}
-      }
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(ENC_STORAGE_KEY);
-        localStorage.removeItem(ENC_SALT_KEY);
-      } catch (_) {}
-      await writeToIndexedDb(null);
-
-      const genesis = await makeGenesisBlock();
-      state.chain = [genesis];
-      state.mempool = [];
-      state.hashrate = 0;
-      state.peakHashrate = 0;
-      state.hashrateCurve = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-      state.powLogs = [];
-      state.uptimeSeconds = 0;
-      state.userStoppedMining = false;
-
-      if (state.wallet && state.wallet.address) {
-        const key = String(state.wallet.address).trim().toLowerCase();
-        state.walletsVault[key] = {
-          address: state.wallet.address,
-          phrase: state.wallet.phrase || "",
-          privKeyHex: state.wallet.privKeyHex || "",
-          pubKeyHex: state.wallet.pubKeyHex || "",
-          authType: state.wallet.authType || "passphrase_12",
-          hashrate: 0,
-          peakHashrate: 0,
-          hashrateCurve: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          powLogs: [],
-          uptimeSeconds: 0,
-          isAutoMining: false,
-          isBusyMining: false
-        };
-      }
-
-      try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
-      await saveToStorage();
-      broadcastSyncMessage("chain_reset_genesis", { chain: state.chain });
-      renderDashboard();
-      renderMiniLogBox();
-      setSettingsFeedback("Reset complete: Genesis Block #0 active.", false);
-      setToast("Reset to Block #0 complete.", false);
     }
 
     async function purgeLegacyKeysOnce() {
@@ -2717,8 +3057,11 @@
         ? parsed.nodeUrl.trim().replace(/\/+$/, "")
         : null;
 
+      const supportedLangs = ["en", "id", "es", "zh"];
+      const safeLang = supportedLangs.includes(parsed.lang) ? parsed.lang : "en";
+
       return {
-        lang: parsed.lang === "id" ? "id" : "en",
+        lang: safeLang,
         nodeUrl: parsedNodeUrl,
         wallet: walletObj,
         walletsVault: vaultObj,
@@ -2734,9 +3077,9 @@
               engineMode: ["auto", "worker", "async"].includes(parsed.miningPrefs.engineMode) ? parsed.miningPrefs.engineMode : "auto",
               batchSize: Math.max(100, Math.min(5000, Number(parsed.miningPrefs.batchSize) || 600)),
               autoCleanMempool: parsed.miningPrefs.autoCleanMempool !== false,
-              autoResumeMining: parsed.miningPrefs.autoResumeMining !== false
+              autoResumeMining: false
             }
-          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true }
+          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false }
       };
     }
 
@@ -2783,15 +3126,17 @@
           const check = await verifyChainIntegrityStrict(norm.chain);
           if (!check.valid) continue;
         }
+        const currWork = computeChainCumulativeWork(norm.chain || []);
+        const bestWork = computeChainCumulativeWork((bestNorm && bestNorm.chain) || []);
         const currLen = (norm.chain && norm.chain.length) || 0;
         const bestLen = (bestNorm && bestNorm.chain && bestNorm.chain.length) || 0;
-        if (!bestNorm || currLen >= bestLen) {
+        if (!bestNorm || currWork > bestWork || (currWork === bestWork && currLen >= bestLen)) {
           bestNorm = norm;
         }
       }
 
       if (bestNorm) {
-        state.lang = bestNorm.lang;
+        state.lang = bestNorm.lang || "en";
         if (bestNorm.nodeUrl) state.nodeUrl = bestNorm.nodeUrl;
         if (bestNorm.wallet) state.wallet = bestNorm.wallet;
         if (bestNorm.walletsVault) state.walletsVault = bestNorm.walletsVault;
@@ -2803,8 +3148,9 @@
         state.hashrateCurve = bestNorm.hashrateCurve;
         state.powLogs = bestNorm.powLogs;
         state.uptimeSeconds = bestNorm.uptimeSeconds || 0;
-        state.miningPrefs = bestNorm.miningPrefs;
+        state.miningPrefs = Object.assign({}, bestNorm.miningPrefs, { autoResumeMining: false });
       } else {
+        state.lang = "en";
         state.chain = [genesis];
         state.mempool = [];
         state.walletsVault = {};
@@ -2815,6 +3161,7 @@
         state.uptimeSeconds = 0;
       }
 
+      invalidateLedgerCache();
       state.isAutoMining = false;
       state.isBusyMining = false;
       state.userStoppedMining = false;
@@ -2827,6 +3174,7 @@
     }
 
     function exportChainBackupJson() {
+      const t = STRINGS[state.lang] || STRINGS.en;
       try {
         syncActiveWalletTelemetry(false);
         const backupObj = {
@@ -2857,13 +3205,14 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        setToast(STRINGS[state.lang].backupExported, false);
+        setToast(t.backupExported, false);
       } catch (err) {
         setToast(err.message, true);
       }
     }
 
     function importChainBackupJson(event) {
+      const t = STRINGS[state.lang] || STRINGS.en;
       const file = event && event.target && event.target.files ? event.target.files[0] : null;
       if (!file) return;
       const reader = new FileReader();
@@ -2871,7 +3220,7 @@
         try {
           const parsed = JSON.parse(String(reader.result || ""));
           const norm = normalizeImportedPayload(parsed);
-          if (!norm) throw new Error(STRINGS[state.lang].errBackupFile);
+          if (!norm) throw new Error(t.errBackupFile);
 
           if (norm.chain) {
             const validChain = await verifyChainIntegrityStrict(norm.chain);
@@ -2879,9 +3228,10 @@
               throw new Error(`Invalid chain at block #${validChain.badIndex} (${validChain.reason})`);
             }
             state.chain = norm.chain;
+            invalidateLedgerCache();
           }
 
-          state.lang = norm.lang;
+          state.lang = norm.lang || "en";
           if (norm.nodeUrl) {
             state.nodeUrl = norm.nodeUrl;
             try { localStorage.setItem("bit_node_url", norm.nodeUrl); } catch (_) {}
@@ -2915,9 +3265,9 @@
           closeModal();
           renderDashboard();
           renderMiniLogBox();
-          setToast(STRINGS[state.lang].backupImported, false);
+          setToast(t.backupImported, false);
         } catch (err) {
-          setToast(err.message || STRINGS[state.lang].errBackupFile, true);
+          setToast(err.message || t.errBackupFile, true);
         } finally {
           event.target.value = "";
         }
@@ -2939,7 +3289,7 @@
     }
 
     function renderDashboard() {
-      const t = STRINGS[state.lang];
+      const t = STRINGS[state.lang] || STRINGS.en;
       document.documentElement.lang = state.lang;
 
       setTextSafe("txtAppTitle", t.appTitle);
@@ -2953,18 +3303,6 @@
       setTextSafe("valAboutMaxSupply", t.aboutMaxSupplyVal);
       setTextSafe("valAboutMaxSupplyUnits", t.aboutMaxSupplyUnits);
       syncAutoGasAcrossWindows(false);
-
-      const enBtn = document.getElementById("btnLangEn");
-      const idBtn = document.getElementById("btnLangId");
-      if (enBtn && idBtn) {
-        if (state.lang === "en") {
-          enBtn.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950";
-          idBtn.className = "px-2 py-0.5 rounded-full text-[10px] font-bold text-slate-400 hover:text-white";
-        } else {
-          idBtn.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950";
-          enBtn.className = "px-2 py-0.5 rounded-full text-[10px] font-bold text-slate-400 hover:text-white";
-        }
-      }
 
       const activeAddr = state.wallet && state.wallet.address ? state.wallet.address : null;
       setTextSafe("btnHeaderAddr", activeAddr || "bs:not-connected");
@@ -3054,7 +3392,7 @@
       emitMinerHeartbeat();
       renderDashboard();
       if (userTriggered) {
-        const msg = STRINGS[state.lang].miningStopped;
+        const msg = (STRINGS[state.lang] || STRINGS.en).miningStopped;
         setToast(msg, false);
         pushPowLog(msg);
       }
@@ -3062,8 +3400,9 @@
 
     function mineConsensusBlockWithWorker(txObject = null, continuous = false) {
       return new Promise(async (resolve, reject) => {
+        const t = STRINGS[state.lang] || STRINGS.en;
         if (!isOnlineAndNodeConnected()) {
-          reject(new Error(STRINGS[state.lang].miningBlockedOffline));
+          reject(new Error(t.miningBlockedOffline));
           return;
         }
         if (!(await ensureWalletOrPrompt())) {
@@ -3122,7 +3461,7 @@
         const mintedUnits = getTotalMintedUnits();
         const rewardUnits = calculateBlockRewardUnits(nextIndex, mintedUnits);
         const feesUnits = selectedTx ? BigInt(selectedTx.feeUnits || "0") : 0n;
-        const ts = Math.floor(Date.now() / 1000);
+        const ts = Math.max(Number(prev.timestamp || 0), Math.floor(Date.now() / 1000));
         const dynamicDiff = getDynamicDifficulty(nextIndex);
         const activeTarget = getTargetForDifficulty(dynamicDiff);
         const activeMiners = getActiveMinersCount();
@@ -3229,6 +3568,7 @@
 
             recordHashrateSample(finalRate);
             state.chain.push(candidate);
+            invalidateLedgerCache();
             pruneMempoolAgainstChain();
             broadcastSyncMessage("block_mined", { block: candidate });
             pushBlockToRemoteNode(candidate).catch(() => {});
@@ -3264,7 +3604,7 @@
       if (!state.isAutoMining || state.abortFlag || state.userStoppedMining || !isOnlineAndNodeConnected()) {
         if (!isOnlineAndNodeConnected()) {
           stopContinuousMining(false, false);
-          setToast(STRINGS[state.lang].miningBlockedOffline, true);
+          setToast((STRINGS[state.lang] || STRINGS.en).miningBlockedOffline, true);
         }
         state.isBusyMining = false;
         renderDashboard();
@@ -3273,7 +3613,7 @@
 
       try {
         const mined = await mineConsensusBlockWithWorker(null, true);
-        const t = STRINGS[state.lang];
+        const t = STRINGS[state.lang] || STRINGS.en;
         const rewStr = formatUnits(BigInt(mined.rewardUnits));
         setToast(t.blockFound.replace("%d", String(mined.index)).replace("%s", rewStr), false);
       } catch (err) {
@@ -3300,9 +3640,10 @@
         stopContinuousMining(true, true);
         return;
       }
+      const t = STRINGS[state.lang] || STRINGS.en;
       const onlineOk = await ensureOnlineNodeBeforeMining();
       if (!onlineOk) {
-        setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        setToast(t.miningBlockedOffline, true);
         renderDashboard();
         return;
       }
@@ -3331,9 +3672,10 @@
         stopContinuousMining(true, true);
         return;
       }
+      const t = STRINGS[state.lang] || STRINGS.en;
       const onlineOk = await ensureOnlineNodeBeforeMining();
       if (!onlineOk) {
-        setToast(STRINGS[state.lang].miningBlockedOffline, true);
+        setToast(t.miningBlockedOffline, true);
         renderDashboard();
         return;
       }
@@ -3343,7 +3685,6 @@
       state.abortFlag = false;
       try {
         const mined = await mineConsensusBlockWithWorker(null, false);
-        const t = STRINGS[state.lang];
         const rewStr = formatUnits(BigInt(mined.rewardUnits));
         setToast(t.blockFound.replace("%d", String(mined.index)).replace("%s", rewStr), false);
       } catch (err) {
@@ -3364,7 +3705,7 @@
     }
 
     function switchWalletModalView(subView) {
-      const t = STRINGS[state.lang];
+      const t = STRINGS[state.lang] || STRINGS.en;
       document.getElementById("modalTitle").textContent = subView === "details" ? t.walletDetailsTitle : t.modalWalletTitle;
 
       document.getElementById("modalViewWelcome").classList.toggle("hidden", subView !== "welcome");
@@ -3437,6 +3778,7 @@
     }
 
     async function verifyCreatedPhraseAndEnter() {
+      const t = STRINGS[state.lang] || STRINGS.en;
       try {
         const phraseToVerify = state.pendingPhrase || document.getElementById("txtGeneratedPhrase").textContent;
         const derived = await deriveWalletFrom12Phrase(phraseToVerify);
@@ -3445,16 +3787,14 @@
         closeModal();
         renderDashboard();
         renderMiniLogBox();
-        if (isOnlineAndNodeConnected() && !state.userStoppedMining) {
-          await startAutoMiningWhenConnected(true);
-        }
-        setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
+        setToast(`${t.walletReady} ${derived.address.slice(0, 14)}...`, false);
       } catch (err) {
         setToast(err.message, true);
       }
     }
 
     async function verifySignInPhraseAndEnter() {
+      const t = STRINGS[state.lang] || STRINGS.en;
       try {
         const ta = document.getElementById("taSignInPhrase");
         const raw = ta ? ta.value : "";
@@ -3464,16 +3804,14 @@
         closeModal();
         renderDashboard();
         renderMiniLogBox();
-        if (isOnlineAndNodeConnected() && !state.userStoppedMining) {
-          await startAutoMiningWhenConnected(true);
-        }
-        setToast(`${STRINGS[state.lang].walletReady} ${derived.address.slice(0, 14)}...`, false);
+        setToast(`${t.walletReady} ${derived.address.slice(0, 14)}...`, false);
       } catch (err) {
         setToast(err.message, true);
       }
     }
 
     function drawHashrateCurveCanvas() {
+      const t = STRINGS[state.lang] || STRINGS.en;
       const canvas = document.getElementById("canvasHashCurve");
       if (!canvas) return;
       const dpr = window.devicePixelRatio || 1;
@@ -3509,7 +3847,7 @@
 
       const peakEl = document.getElementById("txtPeakHashrate");
       if (peakEl) {
-        peakEl.textContent = `Peak: ${Math.round(state.peakHashrate).toLocaleString()} H/s`;
+        peakEl.textContent = `${t.peakPrefix} ${Math.round(state.peakHashrate).toLocaleString()} H/s`;
       }
     }
 
@@ -3517,15 +3855,15 @@
       const logBox = document.getElementById("historyPowLogRows");
       if (logBox) {
         logBox.innerHTML = state.powLogs.length
-          ? state.powLogs.map((l) => `<div>${l.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`).join("")
-          : `<div class="text-slate-500">Real dSHA256 P2P PoW log ready.</div>`;
+          ? state.powLogs.map((l) => `<div>${escapeHtmlText(l)}</div>`).join("")
+          : `<div class="text-slate-500">dSHA256 P2P PoW log ready.</div>`;
         logBox.scrollTop = logBox.scrollHeight;
       }
       drawHashrateCurveCanvas();
     }
 
     function openHistoryModal() {
-      const t = STRINGS[state.lang];
+      const t = STRINGS[state.lang] || STRINGS.en;
       state.modalMode = "history";
       document.getElementById("modalBackdrop").classList.remove("hidden");
       document.getElementById("modalTitle").textContent = t.modalHistoryTitle;
@@ -3542,6 +3880,7 @@
       document.getElementById("lblHistMinted").textContent = t.histMinted;
       setTextSafe("valHistCapLabel", t.histCapLabel);
       document.getElementById("lblHistHeight").textContent = t.histHeight;
+      setTextSafe("lblCurveHeader", t.curveHeader);
       document.getElementById("btnCloseHistory").textContent = t.closeBtn;
 
       const minted = getTotalMintedUnits();
@@ -3555,15 +3894,15 @@
       const rows = state.chain.slice(1).filter((b) => String(b.miner || "").trim().toLowerCase() === activeAddr).reverse().slice(0, 10);
       const container = document.getElementById("historyBlockRows");
       if (rows.length === 0) {
-        container.innerHTML = `<div class="panel-dark rounded-xl p-2 text-center text-[11px] text-slate-400">No blocks mined by active wallet yet.</div>`;
+        container.innerHTML = `<div class="panel-dark rounded-xl p-2 text-center text-[11px] text-slate-400">${escapeHtmlText(t.noBlocksMinedYet)}</div>`;
       } else {
         container.innerHTML = rows.map((b) => {
           const rew = formatUnits(BigInt(b.rewardUnits || "0"));
           return `
             <div class="panel-dark rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px] mono">
-              <span class="text-amber-300 font-bold shrink-0">#${b.index}</span>
-              <span class="text-slate-400 truncate">${b.hash}</span>
-              <span class="text-emerald-300 font-bold shrink-0">+${rew}</span>
+              <span class="text-amber-300 font-bold shrink-0">#${escapeHtmlText(b.index)}</span>
+              <span class="text-slate-400 truncate">${escapeHtmlText(b.hash)}</span>
+              <span class="text-emerald-300 font-bold shrink-0">+${escapeHtmlText(rew)}</span>
             </div>
           `;
         }).join("");
@@ -3575,7 +3914,7 @@
 
     async function openSendModal() {
       if (!(await ensureWalletOrPrompt())) return;
-      const t = STRINGS[state.lang];
+      const t = STRINGS[state.lang] || STRINGS.en;
       state.modalMode = "send";
       document.getElementById("modalBackdrop").classList.remove("hidden");
       document.getElementById("modalTitle").textContent = t.modalSendTitle;
@@ -3606,7 +3945,7 @@
     }
 
     function openAboutCoinModal() {
-      const t = STRINGS[state.lang];
+      const t = STRINGS[state.lang] || STRINGS.en;
       state.modalMode = "about";
       document.getElementById("modalBackdrop").classList.remove("hidden");
       document.getElementById("modalTitle").textContent = t.modalAboutTitle;
@@ -3650,11 +3989,14 @@
       document.getElementById("modalViewAbout").classList.add("hidden");
       document.getElementById("modalViewSettings").classList.remove("hidden");
 
+      const selLang = document.getElementById("selSetLanguage");
+      if (selLang) selLang.value = state.lang || "en";
+
+      setTextSafe("lblSetLanguage", t.setLangLbl);
       setTextSafe("lblSetNodeUrl", t.setNodeUrlLbl);
       setTextSafe("btnSaveNodeUrl", t.setSaveBtn);
       setTextSafe("btnSyncNodeNow", t.setSyncNowBtn);
       setTextSafe("btnScanNodeUrl", t.setScanBtn);
-      setTextSafe("btnResetLocalNode", t.setDefaultLocalBtn);
       setTextSafe("lblSetMiningTitle", t.setMiningTitleLbl);
       setTextSafe("lblSetEngineMode", t.setEngineModeLbl);
       setTextSafe("lblSetBatchSize", t.setBatchSizeLbl);
@@ -3681,7 +4023,7 @@
           : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
       }
 
-      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: true };
+      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false };
       const selEngine = document.getElementById("selSetEngineMode");
       const selBatch = document.getElementById("selSetBatchSize");
       const chkClean = document.getElementById("chkSetAutoCleanMempool");
@@ -3715,10 +4057,6 @@
       await triggerManualNodeSync();
     }
 
-    async function resetNodeToLocalhost() {
-      return resetChainToGenesisZero();
-    }
-
     async function triggerManualNodeSync() {
       const t = STRINGS[state.lang] || STRINGS.en;
       const ok = await syncWithRemoteNode(true);
@@ -3741,7 +4079,7 @@
         engineMode: selEngine ? selEngine.value : "auto",
         batchSize: selBatch ? Number(selBatch.value) || 600 : 600,
         autoCleanMempool: chkClean ? Boolean(chkClean.checked) : true,
-        autoResumeMining: true
+        autoResumeMining: false
       };
       await saveToStorage();
       setSettingsFeedback(t.setPrefsSaved, false);
@@ -3757,6 +4095,7 @@
 
     async function runManualLedgerAudit() {
       const t = STRINGS[state.lang] || STRINGS.en;
+      invalidateLedgerCache();
       const res = await verifyChainIntegrityStrict(state.chain);
       if (res.valid) {
         setSettingsFeedback(t.setAuditOk.replace("%d", String(state.chain.length - 1)), false);
@@ -3791,7 +4130,7 @@
 
         const senderAddrNorm = String(state.wallet.address).trim().toLowerCase();
         if (toAddr === senderAddrNorm) {
-          setToast("Recipient address cannot be the same as sender address.", true);
+          setToast(t.errSameSender, true);
           return;
         }
 
@@ -3849,7 +4188,7 @@
         state.isBusyMining = false;
         emitMinerHeartbeat();
         renderDashboard();
-        if (isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining) {
+        if (isOnlineAndNodeConnected() && !state.userStoppedMining && state.isAutoMining) {
           runAutoMineLoop();
         }
       }
@@ -3862,7 +4201,8 @@
     }
 
     function setLanguage(lang) {
-      state.lang = lang === "id" ? "id" : "en";
+      const supported = ["en", "id", "es", "zh"];
+      state.lang = supported.includes(lang) ? lang : "en";
       saveToStorage();
       renderDashboard();
       if (state.modalMode === "wallet") {
@@ -3977,7 +4317,7 @@
         try {
           window.prompt(`${t.copy} (${t.detailAddressLbl}):`, rawText);
         } catch (_) {}
-        setToast("Teks disorot — tekan lama lalu pilih Salin.", true);
+        setToast(t.highlightCopyHint, true);
       }
     }
 
@@ -3999,27 +4339,19 @@
           broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
         } else if (msg.type === "chain_request") {
           broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
-        } else if (msg.type === "chain_reset_genesis" && msg.payload && Array.isArray(msg.payload.chain)) {
-          const resetCheck = await verifyChainIntegrityStrict(msg.payload.chain);
-          if (resetCheck.valid && msg.payload.chain.length === 1) {
-            stopContinuousMining(false, false);
-            state.chain = msg.payload.chain;
-            state.mempool = [];
-            await saveToStorage();
-            pushPowLog("Peer broadcast reset to Genesis Block #0.");
-            renderDashboard();
-            renderMiniLogBox();
-          }
         } else if (msg.type === "chain_synced" && msg.payload && Array.isArray(msg.payload.chain)) {
           if (msg.payload.nodeUrl) rememberCandidateNodeUrl(msg.payload.nodeUrl);
           const incomingChain = msg.payload.chain;
-          if (incomingChain.length > state.chain.length) {
+          const incomingWork = computeChainCumulativeWork(incomingChain);
+          const localWork = computeChainCumulativeWork(state.chain);
+          if (incomingWork > localWork || (incomingWork === localWork && incomingChain.length > state.chain.length)) {
             const check = await verifyChainIntegrityStrict(incomingChain);
             if (check.valid) {
               state.chain = incomingChain;
+              invalidateLedgerCache();
               pruneMempoolAgainstChain();
               await saveToStorage();
-              pushPowLog(`Adopted longer valid P2P chain up to Block #${state.chain.length - 1}.`);
+              pushPowLog(`Adopted higher-work P2P chain up to Block #${state.chain.length - 1}.`);
               renderDashboard();
             }
           }
@@ -4034,6 +4366,7 @@
             const check = await verifyChainIntegrityStrict(trial);
             if (check.valid) {
               state.chain = trial;
+              invalidateLedgerCache();
               pruneMempoolAgainstChain();
               await saveToStorage();
               pushPowLog(`Synced Block #${blk.index} from P2P peer.`);
@@ -4070,9 +4403,6 @@
       state.onboardingPending = false;
       remoteNodeStats.connected = isOnlineAndNodeConnected();
       await syncWithRemoteNode(false);
-      if (isOnlineAndNodeConnected() && !state.userStoppedMining && !state.isAutoMining && !state.isBusyMining) {
-        await startAutoMiningWhenConnected(true);
-      }
       emitMinerHeartbeat();
       renderDashboard();
       renderMiniLogBox();
@@ -4082,7 +4412,7 @@
         remoteNodeStats.connected = false;
         if (state.isAutoMining || state.isBusyMining) {
           stopContinuousMining(false, false);
-          setToast(STRINGS[state.lang].miningBlockedOffline, true);
+          setToast((STRINGS[state.lang] || STRINGS.en).miningBlockedOffline, true);
         }
         renderDashboard();
       });
