@@ -827,6 +827,13 @@
     const GENESIS_EPOCH_KEY = "bit_genesis_reset_v4_fresh";
     const DEFAULT_CANDIDATE_NODES = [];
 
+    // Decentralized IPFS snapshot config (keep ipfsApiUrl empty unless you have an IPFS HTTP/pinning endpoint)
+    const DECENTRALIZED_CONFIG = {
+      ipfsApiUrl: "",
+      ipfsGatewayUrl: "https://ipfs.io/ipfs/",
+      knownCidsKey: "bit_ipfs_chain_cids_v1"
+    };
+
     const INITIAL_NODE_API_URL = (() => {
       try {
         const params = new URLSearchParams(window.location.search || "");
@@ -953,7 +960,7 @@
         signInBtn: "Sign In (12 Words / Private Key)",
         continueBtn: "Continue",
         backBtn: "← Back",
-        new12Btn: "New 12 Words",
+        new12Btn: "12 Words Baru",
         sample12Btn: "Sample 12w",
         genPhraseLbl: "12-Word Passphrase",
         savePhraseHint: "Write down or copy these 12 words safely before verifying.",
@@ -1012,13 +1019,6 @@
         errAuthOtpEndpoint: "Enter a valid http(s) OTP API URL.",
         errAuthOtpApiSent: "OTP request sent to %s via API.",
         errAuthOtpApiFailed: "OTP API unreachable; fallback OTP generated (%s).",
-        authOtpChannelLbl: "Opsi Pengiriman OTP",
-        authOtpLocalOpt: "OTP Lokal Instan",
-        authOtpApiOpt: "API / Webhook OTP Kustom",
-        authOtpEndpointPh: "https://api-otp-anda.contoh/kirim-otp",
-        errAuthOtpEndpoint: "Masukkan URL API OTP http(s) yang valid.",
-        errAuthOtpApiSent: "Permintaan OTP dikirim ke %s lewat API.",
-        errAuthOtpApiFailed: "API OTP gagal dijangkau; OTP lokal dibuat (%s).",
         recheckAuthBtn: "Email / PIN",
         walletReady: "Wallet active:",
         backupExported: "JSON backup exported.",
@@ -1149,6 +1149,13 @@
         errAuthPinMismatch: "PIN dan verifikasi PIN tidak sama.",
         errAuthPinWrong: "PIN tidak sesuai untuk email ini.",
         authGateUnlocked: "Email & PIN terverifikasi. Silakan Buat/Impor Dompet.",
+        authOtpChannelLbl: "Opsi Pengiriman OTP",
+        authOtpLocalOpt: "OTP Lokal Instan",
+        authOtpApiOpt: "API / Webhook OTP Kustom",
+        authOtpEndpointPh: "https://api-otp-anda.contoh/kirim-otp",
+        errAuthOtpEndpoint: "Masukkan URL API OTP http(s) yang valid.",
+        errAuthOtpApiSent: "Permintaan OTP dikirim ke %s lewat API.",
+        errAuthOtpApiFailed: "API OTP gagal dijangkau; OTP lokal dibuat (%s).",
         recheckAuthBtn: "Email / PIN",
         walletReady: "Dompet aktif:",
         backupExported: "Cadangan JSON berhasil diekspor.",
@@ -2034,6 +2041,85 @@
       syncChannel = null;
     }
 
+    function getSavedIpfsCids() {
+      try {
+        const raw = localStorage.getItem(DECENTRALIZED_CONFIG.knownCidsKey);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr.filter((c) => typeof c === "string" && c.trim()) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function rememberIpfsCid(cid) {
+      const clean = String(cid || "").trim();
+      if (!clean) return;
+      const list = [clean].concat(getSavedIpfsCids().filter((x) => x !== clean)).slice(0, 20);
+      try {
+        localStorage.setItem(DECENTRALIZED_CONFIG.knownCidsKey, JSON.stringify(list));
+      } catch (_) {}
+    }
+
+    async function publishChainSnapshotToIpfs(chainArr) {
+      if (!DECENTRALIZED_CONFIG.ipfsApiUrl || !Array.isArray(chainArr) || chainArr.length <= 1) {
+        return null;
+      }
+      const snapshot = {
+        protocol: "Bit-P2P-IPFS-V1",
+        symbol: "BIT",
+        updatedAt: Date.now(),
+        chain: chainArr
+      };
+      const blob = new Blob([JSON.stringify(snapshot)], { type: "application/json" });
+      const formData = new FormData();
+      formData.append("file", blob, "bit-chain-snapshot.json");
+
+      const res = await fetchWithTimeout(`${DECENTRALIZED_CONFIG.ipfsApiUrl.replace(/\/+$/, "")}/api/v0/add`, {
+        method: "POST",
+        body: formData
+      }, 3500);
+      if (!res || !res.ok) return null;
+
+      const data = await res.json().catch(() => null);
+      const cid = data && (data.Hash || data.cid);
+      if (cid) {
+        rememberIpfsCid(cid);
+        broadcastSyncMessage("ipfs_cid_announced", { cid });
+        return cid;
+      }
+      return null;
+    }
+
+    async function pullChainFromIpfsCids() {
+      const cids = getSavedIpfsCids();
+      let adopted = false;
+      for (const cid of cids) {
+        const url = `${DECENTRALIZED_CONFIG.ipfsGatewayUrl.replace(/\/+$/, "")}/${encodeURIComponent(cid)}`;
+        const res = await fetchWithTimeout(url, { cache: "no-store" }, 3000);
+        if (!res || !res.ok) continue;
+        const parsed = await res.json().catch(() => null);
+        const remoteChain = parsed && Array.isArray(parsed.chain) ? parsed.chain : null;
+        if (remoteChain && remoteChain.length > state.chain.length) {
+          const check = await verifyChainIntegrityStrict(remoteChain);
+          if (check.valid) {
+            state.chain = remoteChain;
+            pruneMempoolAgainstChain();
+            adopted = true;
+            pushPowLog(`Synced longer IPFS snapshot (CID ${cid.slice(0, 12)}...) to #${state.chain.length - 1}.`);
+          }
+        }
+      }
+      return adopted;
+    }
+
+    async function syncDecentralizedStorage() {
+      const adopted = await pullChainFromIpfsCids();
+      if (state.chain && state.chain.length > 1) {
+        await publishChainSnapshotToIpfs(state.chain).catch(() => null);
+      }
+      return adopted;
+    }
+
     function getActiveNodeUrl() {
       try {
         if (state && typeof state.nodeUrl === "string" && /^https?:\/\//i.test(state.nodeUrl.trim())) {
@@ -2219,6 +2305,7 @@
 
       remoteNodeStats.connected = true;
       broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
+      await syncDecentralizedStorage().catch(() => false);
 
       const peerUrls = getCandidateNodeUrls();
       for (const baseUrl of peerUrls) {
@@ -2998,6 +3085,7 @@
               pruneMempoolAgainstChain();
               broadcastSyncMessage("block_mined", { block: candidate });
               pushBlockToRemoteNode(candidate).catch(() => {});
+              publishChainSnapshotToIpfs(state.chain).catch(() => {});
               await saveToStorage();
               pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${difficultyVal} • activeMiners=${minersCount} • nonce=${nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
               renderDashboard();
@@ -3816,6 +3904,7 @@
             pruneMempoolAgainstChain();
             broadcastSyncMessage("block_mined", { block: candidate });
             pushBlockToRemoteNode(candidate).catch(() => {});
+            publishChainSnapshotToIpfs(state.chain).catch(() => {});
             await saveToStorage();
             pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${dynamicDiff} • activeMiners=${activeMiners} • nonce=${candidate.nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
             renderDashboard();
@@ -4610,6 +4699,12 @@
         } else if (msg.type === "peer_discovery_ping" && msg.payload) {
           if (msg.payload.nodeUrl) rememberCandidateNodeUrl(msg.payload.nodeUrl);
           broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
+        } else if (msg.type === "ipfs_cid_announced" && msg.payload && msg.payload.cid) {
+          rememberIpfsCid(msg.payload.cid);
+          await pullChainFromIpfsCids().catch(() => false);
+          await saveToStorage();
+          renderDashboard();
+          renderMiniLogBox();
         } else if (msg.type === "chain_request") {
           broadcastSyncMessage("chain_synced", { chain: state.chain, nodeUrl: getNormalizedNodeUrl() });
         } else if (msg.type === "chain_synced" && msg.payload && Array.isArray(msg.payload.chain)) {
@@ -4649,81 +4744,77 @@
               state.chain = trial;
               pruneMempoolAgainstChain();
               await saveToStorage();
-              pushPowLog(`Synced Block #${blk.index} from P2P peer.`);
+              pushPowLog(`Accepted P2P Block #${blk.index} (${blk.hash.slice(0, 12)}...).`);
               renderDashboard();
             }
           } else if (blk && typeof blk.index === "number" && blk.index > state.chain.length) {
-            broadcastSyncMessage("chain_request", { height: state.chain.length - 1 });
+            broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
           }
         }
       };
     }
 
-    window.addEventListener("storage", async (ev) => {
-      if (!ev || (ev.key !== STORAGE_KEY && ev.key !== ENC_STORAGE_KEY && ev.key !== "bit_node_url")) return;
-      if (state.isAutoMining || state.isBusyMining) return;
-      await loadFromStorage();
-      renderDashboard();
-      renderMiniLogBox();
-    });
-
-    (async function initApp() {
-      applyMobilePlatformOptimization();
-      await loadFromStorage();
-      if (state.wallet && state.wallet.address) {
-        ensureWalletVaultEntry(state.wallet);
-      }
-      state.isAutoMining = false;
-      state.isBusyMining = false;
-      state.userStoppedMining = true;
-      state.abortFlag = true;
-      state.hashrate = 0;
-      state.onboardingPending = false;
-      remoteNodeStats.connected = isOnlineAndNodeConnected();
-      await syncWithRemoteNode(false);
-      emitMinerHeartbeat();
-      renderDashboard();
-      renderMiniLogBox();
-      openSecurityGateBeforeWallet("welcome", false);
-
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", async () => {
+        remoteNodeStats.connected = true;
+        await syncWithRemoteNode(false);
+        renderDashboard();
+      });
       window.addEventListener("offline", () => {
         remoteNodeStats.connected = false;
         if (state.isAutoMining || state.isBusyMining) {
           stopContinuousMining(false, false);
-          setToast(STRINGS[state.lang].miningBlockedOffline, true);
         }
+        setToast(STRINGS[state.lang].miningBlockedOffline, true);
         renderDashboard();
       });
-
-      window.addEventListener("online", () => {
-        remoteNodeStats.connected = true;
-        syncWithRemoteNode(false);
-      });
-
-      window.addEventListener("beforeunload", () => {
+      window.addEventListener("pagehide", () => {
+        syncActiveWalletTelemetry(false);
         saveToStorage();
       });
-
-      window.addEventListener("resize", () => {
-        if (state.modalMode === "history") {
-          drawHashrateCurveCanvas();
-        }
+      window.addEventListener("beforeunload", () => {
+        syncActiveWalletTelemetry(false);
+        saveToStorage();
       });
+    }
 
-      uptimeTicker = setInterval(() => {
-        const isMiningNow = Boolean(state.isAutoMining || state.isBusyMining);
-        if (isMiningNow) {
-          state.uptimeSeconds += 1;
-          syncActiveWalletTelemetry(false);
+    async function initApp() {
+      applyMobilePlatformOptimization();
+      await loadFromStorage();
+      await syncDecentralizedStorage().catch(() => false);
+      if (state.chain && state.chain.length > 1) {
+        await saveToStorage().catch(() => {});
+      }
+      renderDashboard();
+      renderMiniLogBox();
+
+      if (!uptimeTicker) {
+        uptimeTicker = setInterval(() => {
+          const activeNow = state.isAutoMining || state.isBusyMining;
+          if (activeNow && isOnlineAndNodeConnected()) {
+            state.uptimeSeconds += 1;
+            syncActiveWalletTelemetry(false);
+            if (state.uptimeSeconds % 5 === 0) {
+              saveToStorage();
+            }
+          } else if (activeNow && !isOnlineAndNodeConnected()) {
+            stopContinuousMining(false, false);
+            setToast(STRINGS[state.lang].miningBlockedOffline, true);
+          }
+          emitMinerHeartbeat();
           renderDashboard();
-        }
-        emitMinerHeartbeat();
-      }, 1000);
+        }, 1000);
+      }
 
-      nodeSyncTicker = setInterval(() => {
-        syncWithRemoteNode(false);
-      }, 8000);
-    })();
+      if (!nodeSyncTicker) {
+        nodeSyncTicker = setInterval(() => {
+          syncWithRemoteNode(false);
+        }, 2500);
+      }
+      syncWithRemoteNode(false);
+    }
+
+    initApp();
   </script>
 </body>
 </html>
