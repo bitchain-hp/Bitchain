@@ -4778,40 +4778,285 @@
       });
     }
 
+    // --- KONFIGURASI ENDPOINT IPFS & WEBRTC P2P (TANPA UBAH UI) ---
+    const IPFS_API_STORAGE_KEY = "bit_ipfs_api_url";
+    const IPFS_GW_STORAGE_KEY = "bit_ipfs_gateway_url";
+    const WEBRTC_ROOM_STORAGE_KEY = "bit_webrtc_room_id";
+
+    function resolveIpfsAndRtcConfig() {
+      try {
+        const params = new URLSearchParams(window.location.search || "");
+        const qIpfsApi = params.get("ipfsApi") || params.get("ipfs_api");
+        const qIpfsGw = params.get("ipfsGateway") || params.get("ipfs_gateway");
+        const qRoom = params.get("room") || params.get("meshRoom");
+
+        if (qIpfsApi !== null) {
+          const cleanApi = String(qIpfsApi).trim().replace(/\/+$/, "");
+          if (!cleanApi || /^https?:\/\//i.test(cleanApi)) {
+            DECENTRALIZED_CONFIG.ipfsApiUrl = cleanApi;
+            localStorage.setItem(IPFS_API_STORAGE_KEY, cleanApi);
+          }
+        } else {
+          const savedApi = localStorage.getItem(IPFS_API_STORAGE_KEY);
+          if (savedApi !== null && (!savedApi.trim() || /^https?:\/\//i.test(savedApi.trim()))) {
+            DECENTRALIZED_CONFIG.ipfsApiUrl = savedApi.trim().replace(/\/+$/, "");
+          }
+        }
+
+        if (qIpfsGw && /^https?:\/\//i.test(qIpfsGw.trim())) {
+          const cleanGw = qIpfsGw.trim().replace(/\/+$/, "") + "/";
+          DECENTRALIZED_CONFIG.ipfsGatewayUrl = cleanGw;
+          localStorage.setItem(IPFS_GW_STORAGE_KEY, cleanGw);
+        } else {
+          const savedGw = localStorage.getItem(IPFS_GW_STORAGE_KEY);
+          if (savedGw && /^https?:\/\//i.test(savedGw.trim())) {
+            DECENTRALIZED_CONFIG.ipfsGatewayUrl = savedGw.trim().replace(/\/+$/, "") + "/";
+          }
+        }
+
+        if (qRoom && String(qRoom).trim()) {
+          localStorage.setItem(WEBRTC_ROOM_STORAGE_KEY, String(qRoom).trim().slice(0, 64));
+        }
+      } catch (_) {}
+    }
+
+    // Helper opsional di console/script untuk mengubah endpoint IPFS kapan saja
+    function setIpfsEndpoints(ipfsApiUrl = "", ipfsGatewayUrl = "https://ipfs.io/ipfs/") {
+      const cleanApi = String(ipfsApiUrl || "").trim().replace(/\/+$/, "");
+      const cleanGw = (String(ipfsGatewayUrl || "https://ipfs.io/ipfs/").trim().replace(/\/+$/, "")) + "/";
+      DECENTRALIZED_CONFIG.ipfsApiUrl = cleanApi;
+      DECENTRALIZED_CONFIG.ipfsGatewayUrl = cleanGw;
+      try {
+        localStorage.setItem(IPFS_API_STORAGE_KEY, cleanApi);
+        localStorage.setItem(IPFS_GW_STORAGE_KEY, cleanGw);
+      } catch (_) {}
+      return {
+        ipfsApiUrl: DECENTRALIZED_CONFIG.ipfsApiUrl,
+        ipfsGatewayUrl: DECENTRALIZED_CONFIG.ipfsGatewayUrl
+      };
+    }
+
+    const webrtcPeerState = {
+      roomId: (() => {
+        try {
+          return localStorage.getItem(WEBRTC_ROOM_STORAGE_KEY) || "bit-p2p-mainnet-v4-mesh";
+        } catch (_) {
+          return "bit-p2p-mainnet-v4-mesh";
+        }
+      })(),
+      connections: new Map(),
+      channels: new Map(),
+      seenSignalIds: new Set(),
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
+
+    function sendRtcSignalEnvelope(targetPeerId, signalType, signalData) {
+      if (!syncChannel) return;
+      const sigId = `${instanceSessionId}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      webrtcPeerState.seenSignalIds.add(sigId);
+      try {
+        syncChannel.postMessage({
+          type: "webrtc_signal",
+          senderSessionId: instanceSessionId,
+          roomId: webrtcPeerState.roomId,
+          sigId,
+          targetPeerId: targetPeerId || "*",
+          signalType,
+          signalData,
+          ts: Math.floor(Date.now() / 1000)
+        });
+      } catch (_) {}
+    }
+
+    function broadcastOverWebRtcDataChannels(envelope) {
+      if (!envelope || typeof envelope !== "object") return;
+      const raw = JSON.stringify(envelope);
+      for (const [peerId, ch] of webrtcPeerState.channels.entries()) {
+        try {
+          if (ch && ch.readyState === "open") {
+            ch.send(raw);
+          } else if (ch && ch.readyState === "closed") {
+            webrtcPeerState.channels.delete(peerId);
+          }
+        } catch (_) {}
+      }
+    }
+
+    function attachWebRtcDataChannel(peerId, channel) {
+      if (!channel) return;
+      webrtcPeerState.channels.set(peerId, channel);
+      channel.onopen = () => {
+        try {
+          channel.send(JSON.stringify({
+            type: "chain_request",
+            senderSessionId: instanceSessionId,
+            payload: { height: Math.max(0, state.chain.length - 1) }
+          }));
+          channel.send(JSON.stringify({
+            type: "chain_synced",
+            senderSessionId: instanceSessionId,
+            payload: { chain: state.chain, nodeUrl: getNormalizedNodeUrl() }
+          }));
+        } catch (_) {}
+      };
+      channel.onclose = () => {
+        webrtcPeerState.channels.delete(peerId);
+      };
+      channel.onmessage = async (ev) => {
+        if (!ev || !ev.data || !syncChannel || typeof syncChannel.onmessage !== "function") return;
+        let parsed = null;
+        try {
+          parsed = JSON.parse(String(ev.data));
+        } catch (_) {
+          parsed = null;
+        }
+        if (!parsed || !parsed.type || parsed.senderSessionId === instanceSessionId) return;
+        await syncChannel.onmessage({ data: parsed });
+      };
+    }
+
+    function getOrCreateRtcPeerConnection(remotePeerId, isInitiator = false) {
+      if (typeof RTCPeerConnection === "undefined") return null;
+      if (webrtcPeerState.connections.has(remotePeerId)) {
+        return webrtcPeerState.connections.get(remotePeerId);
+      }
+      const pc = new RTCPeerConnection({ iceServers: webrtcPeerState.iceServers });
+      webrtcPeerState.connections.set(remotePeerId, pc);
+
+      pc.onicecandidate = (ev) => {
+        if (ev && ev.candidate) {
+          sendRtcSignalEnvelope(remotePeerId, "ice", ev.candidate);
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected") {
+          webrtcPeerState.channels.delete(remotePeerId);
+          webrtcPeerState.connections.delete(remotePeerId);
+        }
+      };
+
+      pc.ondatachannel = (ev) => {
+        if (ev && ev.channel) {
+          attachWebRtcDataChannel(remotePeerId, ev.channel);
+        }
+      };
+
+      if (isInitiator) {
+        try {
+          const dc = pc.createDataChannel("bit-p2p-chain-dc", { ordered: true });
+          attachWebRtcDataChannel(remotePeerId, dc);
+        } catch (_) {}
+      }
+
+      return pc;
+    }
+
+    async function handleIncomingRtcSignal(msg) {
+      if (!msg || msg.senderSessionId === instanceSessionId) return;
+      if (msg.roomId && msg.roomId !== webrtcPeerState.roomId) return;
+      if (msg.sigId) {
+        if (webrtcPeerState.seenSignalIds.has(msg.sigId)) return;
+        webrtcPeerState.seenSignalIds.add(msg.sigId);
+        if (webrtcPeerState.seenSignalIds.size > 400) {
+          const first = webrtcPeerState.seenSignalIds.values().next().value;
+          webrtcPeerState.seenSignalIds.delete(first);
+        }
+      }
+      if (msg.targetPeerId && msg.targetPeerId !== "*" && msg.targetPeerId !== instanceSessionId) {
+        return;
+      }
+
+      const remotePeerId = String(msg.senderSessionId);
+      const sigType = msg.signalType;
+      const data = msg.signalData;
+
+      try {
+        if (sigType === "hello") {
+          if (instanceSessionId < remotePeerId) {
+            const pc = getOrCreateRtcPeerConnection(remotePeerId, true);
+            if (pc && pc.signalingState === "stable") {
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              sendRtcSignalEnvelope(remotePeerId, "offer", pc.localDescription);
+            }
+          }
+        } else if (sigType === "offer" && data) {
+          const pc = getOrCreateRtcPeerConnection(remotePeerId, false);
+          if (pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(data));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendRtcSignalEnvelope(remotePeerId, "answer", pc.localDescription);
+          }
+        } else if (sigType === "answer" && data) {
+          const pc = webrtcPeerState.connections.get(remotePeerId);
+          if (pc && pc.signalingState === "have-local-offer") {
+            await pc.setRemoteDescription(new RTCSessionDescription(data));
+          }
+        } else if (sigType === "ice" && data) {
+          const pc = getOrCreateRtcPeerConnection(remotePeerId, false);
+          if (pc && pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(data)).catch(() => {});
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Kaitkan siaran P2P ke DataChannel WebRTC secara otomatis tanpa mengubah alur yang ada
+    const __origBroadcastSyncMessage = broadcastSyncMessage;
+    broadcastSyncMessage = function(msgType, payload = {}) {
+      __origBroadcastSyncMessage(msgType, payload);
+      broadcastOverWebRtcDataChannels({
+        type: msgType,
+        senderSessionId: instanceSessionId,
+        ts: Math.floor(Date.now() / 1000),
+        payload
+      });
+    };
+
+    if (syncChannel) {
+      const __prevSyncChannelOnMessage = syncChannel.onmessage;
+      syncChannel.onmessage = async (ev) => {
+        const msg = ev && ev.data;
+        if (msg && msg.type === "webrtc_signal") {
+          await handleIncomingRtcSignal(msg);
+          return;
+        }
+        if (typeof __prevSyncChannelOnMessage === "function") {
+          await __prevSyncChannelOnMessage(ev);
+        }
+      };
+      setTimeout(() => sendRtcSignalEnvelope("*", "hello", { height: Math.max(0, state.chain.length - 1) }), 250);
+    }
+
     async function initApp() {
+      resolveIpfsAndRtcConfig();
       applyMobilePlatformOptimization();
       await loadFromStorage();
-      await syncDecentralizedStorage().catch(() => false);
-      if (state.chain && state.chain.length > 1) {
-        await saveToStorage().catch(() => {});
-      }
       renderDashboard();
       renderMiniLogBox();
 
-      if (!uptimeTicker) {
-        uptimeTicker = setInterval(() => {
-          const activeNow = state.isAutoMining || state.isBusyMining;
-          if (activeNow && isOnlineAndNodeConnected()) {
-            state.uptimeSeconds += 1;
-            syncActiveWalletTelemetry(false);
-            if (state.uptimeSeconds % 5 === 0) {
-              saveToStorage();
-            }
-          } else if (activeNow && !isOnlineAndNodeConnected()) {
-            stopContinuousMining(false, false);
-            setToast(STRINGS[state.lang].miningBlockedOffline, true);
-          }
-          emitMinerHeartbeat();
+      if (uptimeTicker) clearInterval(uptimeTicker);
+      uptimeTicker = setInterval(() => {
+        if (state.isAutoMining || state.isBusyMining) {
+          state.uptimeSeconds += 1;
+          syncActiveWalletTelemetry(false);
           renderDashboard();
-        }, 1000);
-      }
+        }
+      }, 1000);
 
-      if (!nodeSyncTicker) {
-        nodeSyncTicker = setInterval(() => {
-          syncWithRemoteNode(false);
-        }, 2500);
-      }
-      syncWithRemoteNode(false);
+      if (nodeSyncTicker) clearInterval(nodeSyncTicker);
+      nodeSyncTicker = setInterval(() => {
+        emitMinerHeartbeat();
+        sendRtcSignalEnvelope("*", "hello", { height: Math.max(0, state.chain.length - 1) });
+        syncWithRemoteNode(false).catch(() => {});
+      }, 5000);
+
+      syncWithRemoteNode(false).catch(() => {});
     }
 
     initApp();
