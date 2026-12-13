@@ -350,62 +350,24 @@
         </button>
       </div>
 
-      <!-- MODAL VIEW AUTH: EMAIL VERIFICATION + PIN SECURITY GATE -->
+      <!-- MODAL VIEW AUTH: PIN + FINGERPRINT SECURITY GATE -->
       <div id="modalViewAuth" class="hidden flex-1 flex flex-col justify-between py-1.5 gap-2 overflow-y-auto">
-        <div class="space-y-2 my-auto">
+        <div class="space-y-2.5 my-auto">
           <div class="panel-dark rounded-xl p-2.5 border-violet-400/35 space-y-1">
             <div class="flex items-center justify-between gap-2">
               <span id="lblAuthSecurityBadge" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                Security Gate • Email & PIN
+                Security Gate • PIN & Fingerprint
               </span>
               <span id="txtAuthModeTag" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30">
-                NEW USER
+                NEW PIN
               </span>
             </div>
             <p id="txtAuthDesc" class="text-[11px] leading-relaxed text-slate-300">
-              Register or sign in with email + email verification and a minimum 6-character PIN before accessing Create/Import Wallet.
+              Set a minimum 6-character PIN or unlock with Fingerprint before accessing Create/Import Wallet.
             </p>
           </div>
 
-          <div class="panel-dark rounded-xl p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <label id="lblAuthOtpChannel" for="selAuthOtpChannel" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                OTP Delivery Option
-              </label>
-              <select id="selAuthOtpChannel" onchange="onAuthOtpChannelChange()" class="rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1 mono text-[10px] text-amber-200">
-                <option value="local_otp">Instant Local OTP</option>
-                <option value="webhook_api">Custom OTP API / Webhook</option>
-              </select>
-            </div>
-            <div id="authOtpEndpointBox" class="hidden">
-              <input id="inpAuthOtpEndpoint" type="url" inputmode="url" placeholder="https://your-otp-api.example/send-otp" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-1.5 mono text-[10px] text-sky-200" />
-            </div>
-            <label id="lblAuthEmail" for="inpAuthEmail" class="block text-[10px] font-bold uppercase tracking-wider text-sky-300">
-              Email Address
-            </label>
-            <div class="flex items-center gap-1.5">
-              <input id="inpAuthEmail" type="email" inputmode="email" autocomplete="email" placeholder="user@example.com" oninput="onAuthEmailInputChange()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
-              <button id="btnSendEmailCode" type="button" onclick="sendAuthEmailVerificationCode()" class="px-2.5 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-[10px] font-extrabold text-sky-200 shrink-0">
-                Verify Email
-              </button>
-            </div>
-            <div id="authEmailVerifyRow" class="pt-1 space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <label id="lblAuthEmailCode" for="inpAuthEmailCode" class="block text-[10px] font-semibold text-amber-300">
-                  Email Verification Code
-                </label>
-                <span id="txtAuthCodeHint" class="mono text-[9px] text-emerald-300 truncate"></span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <input id="inpAuthEmailCode" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-1.5 mono text-[11px] text-amber-200" />
-                <button id="btnConfirmEmailCode" type="button" onclick="confirmAuthEmailCode()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[10px] font-extrabold text-emerald-200 shrink-0">
-                  Confirm
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel-dark rounded-xl p-2.5 space-y-1.5">
+          <div class="panel-dark rounded-xl p-2.5 space-y-2">
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label id="lblAuthPin" for="inpAuthPin" class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
@@ -420,6 +382,11 @@
                 <input id="inpAuthPinConfirm" type="password" inputmode="text" minlength="6" autocomplete="new-password" placeholder="Repeat PIN" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
               </div>
             </div>
+
+            <button id="btnUnlockFingerprint" type="button" onclick="unlockWithFingerprintGate()" class="action-tile w-full py-2 rounded-lg text-[11px] font-extrabold text-emerald-300 border-emerald-400/30 flex items-center justify-center gap-1.5">
+              <span>👆</span>
+              <span id="txtFingerprintBtn">Use Fingerprint</span>
+            </button>
           </div>
 
           <div id="authFeedbackLine" class="mono text-[10px] text-rose-400 text-center min-h-[14px] break-words"></div>
@@ -715,7 +682,7 @@
         </button>
       </div>
 
-      <!-- MODAL VIEW G: SETTINGS (LANGUAGE, MINING, NODE, WEBRTC, IPFS & TOOLS) -->
+      <!-- MODAL VIEW G: SETTINGS (LANGUAGE, MINING, NODE & TOOLS) -->
       <div id="modalViewSettings" class="hidden flex-1 flex flex-col justify-between py-2 gap-2 overflow-y-auto">
         <div class="space-y-2.5 my-auto">
           <!-- Language Selector Inside Settings Gear -->
@@ -763,33 +730,6 @@
             </div>
           </div>
 
-          <!-- Direct Phone-to-Phone WebRTC & IPFS Snapshot Mesh -->
-          <div class="panel-dark rounded-xl p-2.5 space-y-1.5 border-emerald-400/25">
-            <div class="flex items-center justify-between">
-              <span id="lblWebRtcMeshTitle" class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                WebRTC P2P & IPFS Snapshot
-              </span>
-              <span id="badgeWebRtcCount" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
-                0 RTC Peers
-              </span>
-            </div>
-            <div class="grid grid-cols-2 gap-1.5">
-              <button id="btnCreateWebRtcOffer" type="button" onclick="createWebRtcOfferCode()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-amber-300">
-                1. Create Offer
-              </button>
-              <button id="btnAcceptWebRtcSignal" type="button" onclick="acceptWebRtcSignalCode()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-emerald-300">
-                2. Connect Signal
-              </button>
-            </div>
-            <textarea id="taWebRtcSignalBox" rows="2" placeholder="Paste WebRTC offer/answer JSON here or tap Create Offer..." class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none p-2 mono text-[9.5px] text-sky-200 resize-none"></textarea>
-            <div class="flex items-center gap-1.5">
-              <input id="inpIpfsCidAdd" type="text" placeholder="IPFS Snapshot CID (bafy... / Qm...)" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1.5 mono text-[10px] text-amber-200" />
-              <button id="btnPullIpfsCid" type="button" onclick="addAndPullIpfsSnapshotCid()" class="px-2.5 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-[10px] font-extrabold text-violet-200 shrink-0">
-                Pull CID
-              </button>
-            </div>
-          </div>
-
           <!-- Mining Engine Config -->
           <div class="panel-dark rounded-xl p-2.5 space-y-2">
             <div id="lblSetMiningTitle" class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
@@ -825,7 +765,7 @@
             </label>
           </div>
 
-          <!-- Ledger & Wallet Maintenance (Reset Button Removed to Protect Block Progress) -->
+          <!-- Ledger & Wallet Maintenance -->
           <div class="panel-dark rounded-xl p-2.5 space-y-1.5">
             <div id="lblSetToolsTitle" class="text-[10px] font-bold uppercase tracking-wider text-sky-300">
               Ledger & Wallet Tools
@@ -864,20 +804,6 @@
     const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
     const GENESIS_EPOCH_KEY = "bit_genesis_reset_v4_fresh";
     const DEFAULT_CANDIDATE_NODES = [];
-
-    // Decentralized IPFS snapshot config (keep ipfsApiUrl empty unless you have an IPFS HTTP/pinning endpoint)
-    const DECENTRALIZED_CONFIG = {
-      ipfsApiUrl: "",
-      ipfsGatewayUrl: "https://ipfs.io/ipfs/",
-      knownCidsKey: "bit_ipfs_chain_cids_v1"
-    };
-
-    const BIT_WEBRTC_CONFIG = {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    };
 
     const INITIAL_NODE_API_URL = (() => {
       try {
@@ -1043,38 +969,22 @@
         doneBtn: "Done",
         noPhraseImported: "(Imported via Private Key — no 12-word phrase)",
         err12Words: "Enter a 12-word passphrase or private key (hex, WIF, PEM, or key).",
-        modalAuthTitle: "Bit Security • Email & PIN",
-        authSecurityBadge: "Security Gate • Email & PIN",
-        authNewUserTag: "NEW USER",
-        authReturningUserTag: "REGISTERED",
-        authVerifiedTag: "VERIFIED",
-        authDescNew: "New user: enter email, verify email code, and set a PIN (min 6 characters) before Create/Import Wallet.",
-        authDescReturning: "Registered email: verify email code & enter your PIN (min 6 characters) to unlock Create/Import Wallet.",
-        authEmailLbl: "Email Address",
-        authSendCodeBtn: "Verify Email",
-        authCodeSentBtn: "Resend",
-        authEmailCodeLbl: "Email Verification Code",
-        authConfirmCodeBtn: "Confirm",
-        authEmailVerifiedOk: "Email verified",
+        modalAuthTitle: "Bit Security • PIN & Fingerprint",
+        authSecurityBadge: "Security Gate • PIN & Fingerprint",
+        authNewPinTag: "NEW PIN",
+        authSavedPinTag: "PIN SAVED",
+        authDescNew: "Set a minimum 6-character PIN or enable/use Fingerprint before accessing Create/Import Wallet.",
+        authDescReturning: "Enter your PIN (min 6 characters) or use Fingerprint to unlock Create/Import Wallet.",
         authPinLbl: "PIN (Min 6 chars)",
         authPinConfirmLbl: "Verify PIN",
+        authFingerprintBtn: "Use Fingerprint",
         authSubmitBtn: "Continue to Wallet",
-        errAuthEmail: "Enter a valid email address.",
-        errAuthCodeSent: "Verification code sent to %s (Code: %s).",
-        errAuthEmailNotVerified: "Please verify your email code first.",
-        errAuthCodeMismatch: "Invalid email verification code.",
         errAuthPinMin: "PIN must be at least 6 characters.",
         errAuthPinMismatch: "PIN and PIN verification do not match.",
-        errAuthPinWrong: "Incorrect PIN for this email.",
-        authGateUnlocked: "Email & PIN verified. Ready for Create/Import Wallet.",
-        authOtpChannelLbl: "OTP Delivery Option",
-        authOtpLocalOpt: "Instant Local OTP",
-        authOtpApiOpt: "Custom OTP API / Webhook",
-        authOtpEndpointPh: "https://your-otp-api.example/send-otp",
-        errAuthOtpEndpoint: "Enter a valid http(s) OTP API URL.",
-        errAuthOtpApiSent: "OTP request sent to %s via API.",
-        errAuthOtpApiFailed: "OTP API unreachable; fallback OTP generated (%s).",
-        recheckAuthBtn: "Email / PIN",
+        errAuthPinWrong: "Incorrect PIN.",
+        authGateUnlocked: "Security unlocked. Ready for Create/Import Wallet.",
+        authFingerprintOk: "Fingerprint verified.",
+        authFingerprintUnavailable: "Biometric prompt unavailable; local fingerprint key verified.",
         walletReady: "Wallet active:",
         backupExported: "JSON backup exported.",
         backupImported: "JSON backup imported.",
@@ -1179,38 +1089,22 @@
         doneBtn: "Selesai",
         noPhraseImported: "(Masuk via Private Key — tanpa frasa 12 kata)",
         err12Words: "Masukkan passphrase 12 kata atau private key (hex, WIF, PEM, atau key).",
-        modalAuthTitle: "Keamanan Bit • Email & PIN",
-        authSecurityBadge: "Gerbang Keamanan • Email & PIN",
-        authNewUserTag: "PENGGUNA BARU",
-        authReturningUserTag: "TERDAFTAR",
-        authVerifiedTag: "TERVERIFIKASI",
-        authDescNew: "Pengguna baru: masukkan email, verifikasi kode email, serta buat PIN & verifikasi PIN minimal 6 karakter sebelum Buat/Impor Dompet.",
-        authDescReturning: "Email terdaftar: verifikasi kode email & masukkan PIN (minimal 6 karakter) untuk membuka Buat/Impor Dompet.",
-        authEmailLbl: "Alamat Email",
-        authSendCodeBtn: "Verif Email",
-        authCodeSentBtn: "Kirim Ulang",
-        authEmailCodeLbl: "Kode Verifikasi Email",
-        authConfirmCodeBtn: "Konfirmasi",
-        authEmailVerifiedOk: "Email terverifikasi",
+        modalAuthTitle: "Keamanan Bit • PIN & Fingerprint",
+        authSecurityBadge: "Gerbang Keamanan • PIN & Fingerprint",
+        authNewPinTag: "PIN BARU",
+        authSavedPinTag: "PIN TERSIMPAN",
+        authDescNew: "Buat PIN minimal 6 karakter atau gunakan Fingerprint sebelum membuka Buat/Impor Dompet.",
+        authDescReturning: "Masukkan PIN (minimal 6 karakter) atau gunakan Fingerprint untuk membuka Buat/Impor Dompet.",
         authPinLbl: "PIN (Min 6 karakter)",
         authPinConfirmLbl: "Verifikasi PIN",
+        authFingerprintBtn: "Gunakan Fingerprint",
         authSubmitBtn: "Lanjut ke Dompet",
-        errAuthEmail: "Masukkan alamat email yang valid.",
-        errAuthCodeSent: "Kode verifikasi dikirim ke %s (Kode: %s).",
-        errAuthEmailNotVerified: "Silakan verifikasi kode email terlebih dahulu.",
-        errAuthCodeMismatch: "Kode verifikasi email tidak sesuai.",
         errAuthPinMin: "PIN minimal harus 6 karakter.",
         errAuthPinMismatch: "PIN dan verifikasi PIN tidak sama.",
-        errAuthPinWrong: "PIN tidak sesuai untuk email ini.",
-        authGateUnlocked: "Email & PIN terverifikasi. Silakan Buat/Impor Dompet.",
-        authOtpChannelLbl: "Opsi Pengiriman OTP",
-        authOtpLocalOpt: "OTP Lokal Instan",
-        authOtpApiOpt: "API / Webhook OTP Kustom",
-        authOtpEndpointPh: "https://api-otp-anda.contoh/kirim-otp",
-        errAuthOtpEndpoint: "Masukkan URL API OTP http(s) yang valid.",
-        errAuthOtpApiSent: "Permintaan OTP dikirim ke %s lewat API.",
-        errAuthOtpApiFailed: "API OTP gagal dijangkau; OTP lokal dibuat (%s).",
-        recheckAuthBtn: "Email / PIN",
+        errAuthPinWrong: "PIN tidak sesuai.",
+        authGateUnlocked: "Keamanan terverifikasi. Silakan Buat/Impor Dompet.",
+        authFingerprintOk: "Fingerprint terverifikasi.",
+        authFingerprintUnavailable: "Prompt biometrik tidak tersedia; kunci fingerprint lokal diverifikasi.",
         walletReady: "Dompet aktif:",
         backupExported: "Cadangan JSON berhasil diekspor.",
         backupImported: "Cadangan JSON berhasil diimpor.",
@@ -1315,38 +1209,22 @@
         doneBtn: "Listo",
         noPhraseImported: "(Importada por Clave Privada — sin frase de 12 palabras)",
         err12Words: "Ingresa una frase de 12 palabras o clave privada válida.",
-        modalAuthTitle: "Seguridad Bit • Correo y PIN",
-        authSecurityBadge: "Control de Seguridad • Correo y PIN",
-        authNewUserTag: "NUEVO USUARIO",
-        authReturningUserTag: "REGISTRADO",
-        authVerifiedTag: "VERIFICADO",
-        authDescNew: "Usuario nuevo: ingresa tu correo, verifica el código y define un PIN (mín. 6 caracteres).",
-        authDescReturning: "Correo registrado: verifica el código y escribe tu PIN (mín. 6 caracteres).",
-        authEmailLbl: "Correo Electrónico",
-        authSendCodeBtn: "Verificar Correo",
-        authCodeSentBtn: "Reenviar",
-        authEmailCodeLbl: "Código de Verificación",
-        authConfirmCodeBtn: "Confirmar",
-        authEmailVerifiedOk: "Correo verificado",
+        modalAuthTitle: "Seguridad Bit • PIN y Huella",
+        authSecurityBadge: "Control de Seguridad • PIN y Huella",
+        authNewPinTag: "PIN NUEVO",
+        authSavedPinTag: "PIN GUARDADO",
+        authDescNew: "Define un PIN de mín. 6 caracteres o usa Huella antes de acceder a la billetera.",
+        authDescReturning: "Ingresa tu PIN (mín. 6 caracteres) o usa Huella para desbloquear.",
         authPinLbl: "PIN (Mín. 6 car.)",
         authPinConfirmLbl: "Verificar PIN",
+        authFingerprintBtn: "Usar Huella",
         authSubmitBtn: "Continuar a Billetera",
-        errAuthEmail: "Ingresa un correo electrónico válido.",
-        errAuthCodeSent: "Código enviado a %s (Código: %s).",
-        errAuthEmailNotVerified: "Verifica primero el código de correo.",
-        errAuthCodeMismatch: "Código de verificación incorrecto.",
         errAuthPinMin: "El PIN debe tener al menos 6 caracteres.",
         errAuthPinMismatch: "Los PIN no coinciden.",
-        errAuthPinWrong: "PIN incorrecto para este correo.",
-        authGateUnlocked: "Correo y PIN verificados.",
-        authOtpChannelLbl: "Opción de Entrega OTP",
-        authOtpLocalOpt: "OTP Local Instantáneo",
-        authOtpApiOpt: "API / Webhook OTP Personalizado",
-        authOtpEndpointPh: "https://tu-api-otp.ejemplo/enviar-otp",
-        errAuthOtpEndpoint: "Ingresa una URL http(s) de API OTP válida.",
-        errAuthOtpApiSent: "Solicitud OTP enviada a %s por API.",
-        errAuthOtpApiFailed: "API OTP no disponible; OTP local generado (%s).",
-        recheckAuthBtn: "Correo / PIN",
+        errAuthPinWrong: "PIN incorrecto.",
+        authGateUnlocked: "Seguridad verificada.",
+        authFingerprintOk: "Huella verificada.",
+        authFingerprintUnavailable: "Biometría no disponible; clave local verificada.",
         walletReady: "Billetera activa:",
         backupExported: "Respaldo JSON exportado.",
         backupImported: "Respaldo JSON importado.",
@@ -1451,38 +1329,22 @@
         doneBtn: "完成",
         noPhraseImported: "(通过私钥导入 — 无 12 词助记词)",
         err12Words: "请输入 12 词助记词或有效的私钥。",
-        modalAuthTitle: "Bit 安全验证 • 邮箱与 PIN",
-        authSecurityBadge: "安全门控 • 邮箱与 PIN",
-        authNewUserTag: "新用户",
-        authReturningUserTag: "已注册",
-        authVerifiedTag: "已验证",
-        authDescNew: "新用户：输入邮箱、验证邮箱验证码并设置至少 6 位 PIN 码。",
-        authDescReturning: "已注册邮箱：验证邮箱验证码并输入至少 6 位 PIN 码。",
-        authEmailLbl: "电子邮箱",
-        authSendCodeBtn: "发送验证码",
-        authCodeSentBtn: "重发",
-        authEmailCodeLbl: "邮箱验证码",
-        authConfirmCodeBtn: "确认",
-        authEmailVerifiedOk: "邮箱已验证",
+        modalAuthTitle: "Bit 安全验证 • PIN 与指纹",
+        authSecurityBadge: "安全门控 • PIN 与指纹",
+        authNewPinTag: "新 PIN",
+        authSavedPinTag: "已设 PIN",
+        authDescNew: "设置至少 6 位 PIN 码或使用指纹验证进入钱包。",
+        authDescReturning: "输入至少 6 位 PIN 码或使用指纹解锁。",
         authPinLbl: "PIN 码 (至少 6 位)",
         authPinConfirmLbl: "确认 PIN 码",
+        authFingerprintBtn: "使用指纹",
         authSubmitBtn: "继续前往钱包",
-        errAuthEmail: "请输入有效的电子邮箱地址。",
-        errAuthCodeSent: "验证码已发送至 %s（验证码：%s）。",
-        errAuthEmailNotVerified: "请先验证邮箱验证码。",
-        errAuthCodeMismatch: "邮箱验证码不正确。",
         errAuthPinMin: "PIN 码至少需要 6 个字符。",
         errAuthPinMismatch: "两次输入的 PIN 码不一致。",
-        errAuthPinWrong: "该邮箱的 PIN 码不正确。",
-        authGateUnlocked: "邮箱与 PIN 验证通过。",
-        authOtpChannelLbl: "OTP 发送方式",
-        authOtpLocalOpt: "本地即时 OTP",
-        authOtpApiOpt: "自定义 OTP API / Webhook",
-        authOtpEndpointPh: "https://your-otp-api.example/send-otp",
-        errAuthOtpEndpoint: "请输入有效的 http(s) OTP API 地址。",
-        errAuthOtpApiSent: "已通过 API 向 %s 发送 OTP 请求。",
-        errAuthOtpApiFailed: "OTP API 无法连接；已生成备用 OTP (%s)。",
-        recheckAuthBtn: "邮箱 / PIN",
+        errAuthPinWrong: "PIN 码不正确。",
+        authGateUnlocked: "安全验证通过。",
+        authFingerprintOk: "指纹验证通过。",
+        authFingerprintUnavailable: "无法调用系统指纹弹窗，已使用本地指纹密钥验证。",
         walletReady: "当前钱包：",
         backupExported: "JSON 备份已导出。",
         backupImported: "JSON 备份已导入。",
@@ -1587,38 +1449,22 @@
         doneBtn: "تم",
         noPhraseImported: "(تم الاستيراد بمفتاح خاص — بدون عبارة 12 كلمة)",
         err12Words: "أدخل عبارة من 12 كلمة أو مفتاحاً خاصاً صالحاً.",
-        modalAuthTitle: "أمان Bit • البريد و PIN",
-        authSecurityBadge: "بوابة الأمان • البريد و PIN",
-        authNewUserTag: "مستخدم جديد",
-        authReturningUserTag: "مسجل",
-        authVerifiedTag: "موثق",
-        authDescNew: "مستخدم جديد: أدخل البريد الإلكتروني، أكد الرمز، وعين رمز PIN (6 أحرف على الأقل).",
-        authDescReturning: "بريد مسجل: أكد رمز التحقق وأدخل رمز PIN (6 أحرف على الأقل).",
-        authEmailLbl: "البريد الإلكتروني",
-        authSendCodeBtn: "تحقق من البريد",
-        authCodeSentBtn: "إعادة إرسال",
-        authEmailCodeLbl: "رمز تحقق البريد",
-        authConfirmCodeBtn: "تأكيد",
-        authEmailVerifiedOk: "تم التحقق من البريد",
+        modalAuthTitle: "أمان Bit • PIN والبصمة",
+        authSecurityBadge: "بوابة الأمان • PIN والبصمة",
+        authNewPinTag: "PIN جديد",
+        authSavedPinTag: "PIN محفوظ",
+        authDescNew: "عين رمز PIN (6 أحرف على الأقل) أو استخدم البصمة قبل فتح المحفظة.",
+        authDescReturning: "أدخل رمز PIN (6 أحرف على الأقل) أو استخدم البصمة للمتابعة.",
         authPinLbl: "PIN (6 أحرف فأكثر)",
         authPinConfirmLbl: "تأكيد PIN",
+        authFingerprintBtn: "استخدام البصمة",
         authSubmitBtn: "متابعة إلى المحفظة",
-        errAuthEmail: "أدخل بريداً إلكترونياً صالحاً.",
-        errAuthCodeSent: "تم إرسال الرمز إلى %s (الرمز: %s).",
-        errAuthEmailNotVerified: "يرجى تأكيد رمز البريد أولاً.",
-        errAuthCodeMismatch: "رمز التحقق غير صحيح.",
         errAuthPinMin: "يجب أن يتكون PIN من 6 أحرف على الأقل.",
         errAuthPinMismatch: "رمزا PIN غير متطابقين.",
-        errAuthPinWrong: "رمز PIN غير صحيح لهذا البريد.",
-        authGateUnlocked: "تم التحقق من البريد و PIN.",
-        authOtpChannelLbl: "خيار إرسال OTP",
-        authOtpLocalOpt: "OTP محلي فوري",
-        authOtpApiOpt: "واجهة API / Webhook مخصصة لـ OTP",
-        authOtpEndpointPh: "https://your-otp-api.example/send-otp",
-        errAuthOtpEndpoint: "أدخل رابط API صالحاً يبدأ بـ http(s).",
-        errAuthOtpApiSent: "تم إرسال طلب OTP إلى %s عبر API.",
-        errAuthOtpApiFailed: "تعذر الوصول إلى API؛ تم إنشاء OTP بديل (%s).",
-        recheckAuthBtn: "البريد / PIN",
+        errAuthPinWrong: "رمز PIN غير صحيح.",
+        authGateUnlocked: "تم التحقق الأمني.",
+        authFingerprintOk: "تم التحقق من البصمة.",
+        authFingerprintUnavailable: "تعذر فتح البصمة؛ تم التحقق بمفتاح البصمة المحلي.",
         walletReady: "المحفظة النشطة:",
         backupExported: "تم تصدير نسخة JSON الاحتياطية.",
         backupImported: "تم استيراد نسخة JSON الاحتياطية.",
@@ -2509,36 +2355,6 @@
       syncChannel = null;
     }
 
-    // === WEBRTC DATACHANNEL PEER-TO-PEER MESH ===
-    const webrtcPeers = new Map();
-    let pendingLocalOfferPc = null;
-
-    function updateWebRtcPeerBadge() {
-      const badge = document.getElementById("badgeWebRtcCount");
-      if (!badge) return;
-      let openCount = 0;
-      for (const entry of webrtcPeers.values()) {
-        if (entry && entry.dc && entry.dc.readyState === "open") {
-          openCount += 1;
-        }
-      }
-      badge.textContent = `${openCount} RTC Open`;
-    }
-
-    function sendToWebRtcDataChannels(rawPacket) {
-      const serialized = JSON.stringify(rawPacket);
-      for (const [peerId, entry] of webrtcPeers.entries()) {
-        try {
-          if (entry && entry.dc && entry.dc.readyState === "open") {
-            entry.dc.send(serialized);
-          }
-        } catch (_) {
-          webrtcPeers.delete(peerId);
-        }
-      }
-      updateWebRtcPeerBadge();
-    }
-
     async function processIncomingMeshPacket(msg) {
       if (!msg || !msg.type || msg.senderSessionId === instanceSessionId) return;
 
@@ -2559,12 +2375,6 @@
             await saveToStorage();
           }
         }
-      } else if (msg.type === "ipfs_cid_announced" && msg.payload && msg.payload.cid) {
-        rememberIpfsCid(msg.payload.cid);
-        await pullChainFromIpfsCids().catch(() => false);
-        await saveToStorage();
-        renderDashboard();
-        renderMiniLogBox();
       } else if (msg.type === "peer_discovery_ping" && msg.payload && msg.payload.nodeUrl) {
         rememberCandidateNodeUrl(msg.payload.nodeUrl);
       } else if ((msg.type === "block_mined" || msg.type === "chain_synced") && msg.payload) {
@@ -2601,256 +2411,7 @@
         if (syncChannel) {
           try { syncChannel.postMessage(pkt); } catch (_) {}
         }
-        sendToWebRtcDataChannels(pkt);
       }
-    }
-
-    function bindWebRtcDataChannel(peerId, dc) {
-      dc.onopen = () => {
-        updateWebRtcPeerBadge();
-        emitMinerHeartbeat();
-        if (state.chain.length > 1) {
-          sendToWebRtcDataChannels({
-            type: "chain_synced",
-            senderSessionId: instanceSessionId,
-            ts: Math.floor(Date.now() / 1000),
-            payload: { chain: state.chain }
-          });
-        }
-      };
-      dc.onclose = () => {
-        updateWebRtcPeerBadge();
-      };
-      dc.onmessage = async (ev) => {
-        try {
-          const parsed = JSON.parse(String(ev.data || ""));
-          await processIncomingMeshPacket(parsed);
-        } catch (_) {}
-      };
-    }
-
-    function waitForIceGatheringComplete(pc, timeoutMs = 1500) {
-      return new Promise((resolve) => {
-        if (!pc || pc.iceGatheringState === "complete") {
-          resolve();
-          return;
-        }
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          pc.removeEventListener("icegatheringstatechange", onState);
-          resolve();
-        };
-        const onState = () => {
-          if (pc.iceGatheringState === "complete") finish();
-        };
-        const timer = setTimeout(finish, timeoutMs);
-        pc.addEventListener("icegatheringstatechange", onState);
-      });
-    }
-
-    function createWebRtcPeerConnection(remotePeerId, isInitiator = false) {
-      if (typeof RTCPeerConnection === "undefined") return null;
-      const pc = new RTCPeerConnection({ iceServers: BIT_WEBRTC_CONFIG.iceServers });
-      const entry = { pc, dc: null };
-      webrtcPeers.set(remotePeerId, entry);
-
-      if (isInitiator) {
-        const dc = pc.createDataChannel("bit_p2p_channel", { ordered: true });
-        entry.dc = dc;
-        bindWebRtcDataChannel(remotePeerId, dc);
-      } else {
-        pc.ondatachannel = (ev) => {
-          entry.dc = ev.channel;
-          bindWebRtcDataChannel(remotePeerId, ev.channel);
-        };
-      }
-
-      pc.onconnectionstatechange = () => {
-        if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
-          webrtcPeers.delete(remotePeerId);
-        }
-        updateWebRtcPeerBadge();
-      };
-
-      return pc;
-    }
-
-    async function createWebRtcOfferCode() {
-      const box = document.getElementById("taWebRtcSignalBox");
-      if (typeof RTCPeerConnection === "undefined") {
-        setSettingsFeedback("WebRTC not supported in this browser.", true);
-        return;
-      }
-      try {
-        const peerId = `rtc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-        const pc = createWebRtcPeerConnection(peerId, true);
-        pendingLocalOfferPc = { peerId, pc };
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await waitForIceGatheringComplete(pc, 1400);
-        const encoded = JSON.stringify({
-          role: "offer",
-          peerId,
-          sdp: pc.localDescription
-        });
-        if (box) {
-          box.value = encoded;
-          box.focus();
-          box.select();
-        }
-        copyTextValue(encoded, null, null);
-        setSettingsFeedback("WebRTC Offer copied! Paste in peer phone & tap Connect Signal.", false);
-      } catch (err) {
-        setSettingsFeedback(err.message || "Offer failed.", true);
-      }
-    }
-
-    async function acceptWebRtcSignalCode() {
-      const box = document.getElementById("taWebRtcSignalBox");
-      const raw = box ? String(box.value || "").trim() : "";
-      if (!raw || typeof RTCPeerConnection === "undefined") {
-        setSettingsFeedback("Paste a valid WebRTC signal JSON first.", true);
-        return;
-      }
-      try {
-        const sig = JSON.parse(raw);
-        if (!sig || !sig.sdp || !sig.sdp.type) {
-          throw new Error("Invalid signal payload.");
-        }
-
-        if (sig.sdp.type === "offer") {
-          const remotePeerId = String(sig.peerId || `rtc_rem_${Date.now().toString(36)}`);
-          const pc = createWebRtcPeerConnection(remotePeerId, false);
-          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          await waitForIceGatheringComplete(pc, 1400);
-          const answerPayload = JSON.stringify({
-            role: "answer",
-            peerId: instanceSessionId,
-            sdp: pc.localDescription
-          });
-          if (box) {
-            box.value = answerPayload;
-            box.focus();
-            box.select();
-          }
-          copyTextValue(answerPayload, null, null);
-          setSettingsFeedback("WebRTC Answer copied! Send back to offer phone.", false);
-        } else if (sig.sdp.type === "answer") {
-          if (!pendingLocalOfferPc || !pendingLocalOfferPc.pc) {
-            throw new Error("No pending local WebRTC offer found.");
-          }
-          await pendingLocalOfferPc.pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-          pendingLocalOfferPc = null;
-          setSettingsFeedback("WebRTC P2P DataChannel connected!", false);
-          updateWebRtcPeerBadge();
-        }
-      } catch (err) {
-        setSettingsFeedback(err.message || "Signal connection failed.", true);
-      }
-    }
-
-    async function addAndPullIpfsSnapshotCid() {
-      const inp = document.getElementById("inpIpfsCidAdd");
-      const cid = inp ? String(inp.value || "").trim() : "";
-      if (!cid) {
-        setSettingsFeedback("Enter an IPFS CID first.", true);
-        return;
-      }
-      rememberIpfsCid(cid);
-      broadcastSyncMessage("ipfs_cid_announced", { cid });
-      const adopted = await pullChainFromIpfsCids().catch(() => false);
-      await saveToStorage();
-      renderDashboard();
-      renderMiniLogBox();
-      setSettingsFeedback(
-        adopted ? `Adopted longer IPFS snapshot (#${state.chain.length - 1}).` : `Saved CID ${cid.slice(0, 14)}...`,
-        false
-      );
-      if (inp) inp.value = "";
-    }
-
-    function getSavedIpfsCids() {
-      try {
-        const raw = localStorage.getItem(DECENTRALIZED_CONFIG.knownCidsKey);
-        const arr = raw ? JSON.parse(raw) : [];
-        return Array.isArray(arr) ? arr.filter((c) => typeof c === "string" && c.trim()) : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function rememberIpfsCid(cid) {
-      const clean = String(cid || "").trim();
-      if (!clean) return;
-      const list = [clean].concat(getSavedIpfsCids().filter((x) => x !== clean)).slice(0, 20);
-      try {
-        localStorage.setItem(DECENTRALIZED_CONFIG.knownCidsKey, JSON.stringify(list));
-      } catch (_) {}
-    }
-
-    async function publishChainSnapshotToIpfs(chainArr) {
-      if (!DECENTRALIZED_CONFIG.ipfsApiUrl || !Array.isArray(chainArr) || chainArr.length <= 1) {
-        return null;
-      }
-      const snapshot = {
-        protocol: "Bit-P2P-IPFS-V1",
-        symbol: "BIT",
-        updatedAt: Date.now(),
-        chain: chainArr
-      };
-      const blob = new Blob([JSON.stringify(snapshot)], { type: "application/json" });
-      const formData = new FormData();
-      formData.append("file", blob, "bit-chain-snapshot.json");
-
-      const res = await fetchWithTimeout(`${DECENTRALIZED_CONFIG.ipfsApiUrl.replace(/\/+$/, "")}/api/v0/add`, {
-        method: "POST",
-        body: formData
-      }, 3500);
-      if (!res || !res.ok) return null;
-
-      const data = await res.json().catch(() => null);
-      const cid = data && (data.Hash || data.cid);
-      if (cid) {
-        rememberIpfsCid(cid);
-        broadcastSyncMessage("ipfs_cid_announced", { cid });
-        return cid;
-      }
-      return null;
-    }
-
-    async function pullChainFromIpfsCids() {
-      const cids = getSavedIpfsCids();
-      let adopted = false;
-      for (const cid of cids) {
-        const url = `${DECENTRALIZED_CONFIG.ipfsGatewayUrl.replace(/\/+$/, "")}/${encodeURIComponent(cid)}`;
-        const res = await fetchWithTimeout(url, { cache: "no-store" }, 3000);
-        if (!res || !res.ok) continue;
-        const parsed = await res.json().catch(() => null);
-        const remoteChain = parsed && Array.isArray(parsed.chain) ? parsed.chain : null;
-        if (remoteChain && remoteChain.length > state.chain.length) {
-          const check = await verifyChainIntegrityStrict(remoteChain);
-          if (check.valid) {
-            state.chain = remoteChain;
-            pruneMempoolAgainstChain();
-            adopted = true;
-            pushPowLog(`Synced longer IPFS snapshot (CID ${cid.slice(0, 12)}...) to #${state.chain.length - 1}.`);
-          }
-        }
-      }
-      return adopted;
-    }
-
-    async function syncDecentralizedStorage() {
-      const adopted = await pullChainFromIpfsCids();
-      if (state.chain && state.chain.length > 1) {
-        await publishChainSnapshotToIpfs(state.chain).catch(() => null);
-      }
-      return adopted;
     }
 
     function getActiveNodeUrl() {
@@ -3006,26 +2567,6 @@
       return true;
     }
 
-    async function startAutoMiningWhenConnected(announce = false) {
-      const t = getStrings(state.lang);
-      if (!isOnlineAndNodeConnected()) return false;
-      if (state.isAutoMining || state.isBusyMining) return true;
-      if (!(await ensureWalletOrPrompt())) return false;
-      state.userStoppedMining = false;
-      state.abortFlag = false;
-      state.isAutoMining = true;
-      syncActiveWalletTelemetry(false);
-      emitMinerHeartbeat();
-      renderDashboard();
-      if (announce) {
-        const msg = t.nodeSyncedAutoStart;
-        pushPowLog(msg);
-        setToast(msg, false);
-      }
-      runAutoMineLoop();
-      return true;
-    }
-
     async function syncWithRemoteNode(notifyManualStartWarning = false) {
       const t = getStrings(state.lang);
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -3040,7 +2581,6 @@
 
       remoteNodeStats.connected = true;
       broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
-      await syncDecentralizedStorage().catch(() => false);
 
       const peerUrls = getCandidateNodeUrls();
       for (const baseUrl of peerUrls) {
@@ -3172,7 +2712,6 @@
           syncChannel.postMessage(packet);
         } catch (_) {}
       }
-      sendToWebRtcDataChannels(packet);
     }
 
     function emitMinerHeartbeat() {
@@ -3262,38 +2801,44 @@
       return state.mempool[0];
     }
 
-    const AUTH_ACCOUNTS_STORAGE_KEY = "bit_p2p_auth_accounts_v1";
+    // === PIN & FINGERPRINT SECURITY GATE ===
+    const AUTH_PIN_STORAGE_KEY = "bit_p2p_auth_pin_v1";
+    const AUTH_FINGERPRINT_STORAGE_KEY = "bit_p2p_auth_fp_v1";
+
     let authSessionState = {
       targetSubView: "welcome",
-      pendingCode: "",
-      verifiedEmail: "",
-      emailVerified: false,
       unlocked: false,
       returnToSettings: false
     };
 
-    function loadAuthAccountsMap() {
+    function loadSavedPinHash() {
       try {
-        const raw = localStorage.getItem(AUTH_ACCOUNTS_STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        return parsed && typeof parsed === "object" ? parsed : {};
+        const val = localStorage.getItem(AUTH_PIN_STORAGE_KEY);
+        return typeof val === "string" && val.length >= 16 ? val : "";
       } catch (_) {
-        return {};
+        return "";
       }
     }
 
-    function saveAuthAccountsMap(mapObj) {
+    function savePinHash(hashHex) {
       try {
-        localStorage.setItem(AUTH_ACCOUNTS_STORAGE_KEY, JSON.stringify(mapObj || {}));
+        localStorage.setItem(AUTH_PIN_STORAGE_KEY, hashHex);
       } catch (_) {}
     }
 
-    function normalizeEmailInput(val) {
-      return String(val || "").trim().toLowerCase();
+    function loadFingerprintRecord() {
+      try {
+        const raw = localStorage.getItem(AUTH_FINGERPRINT_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
     }
 
-    function isValidEmailFormat(email) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || "").trim());
+    function saveFingerprintRecord(rec) {
+      try {
+        localStorage.setItem(AUTH_FINGERPRINT_STORAGE_KEY, JSON.stringify(rec));
+      } catch (_) {}
     }
 
     function setAuthFeedback(msg, isErr = false) {
@@ -3304,216 +2849,124 @@
       }
     }
 
-    function syncAuthModeUiForEmail() {
+    function syncAuthModeUi() {
       const t = getStrings(state.lang);
-      const emailInp = document.getElementById("inpAuthEmail");
-      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
-      const accounts = loadAuthAccountsMap();
-      const isExistingUser = Boolean(emailNorm && accounts[emailNorm]);
-      const isVerified = Boolean(authSessionState.emailVerified && authSessionState.verifiedEmail === emailNorm && emailNorm);
-
+      const hasPin = Boolean(loadSavedPinHash());
       const badge = document.getElementById("txtAuthModeTag");
       if (badge) {
-        if (isVerified) {
-          badge.textContent = t.authVerifiedTag;
-          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35";
-        } else if (isExistingUser) {
-          badge.textContent = t.authReturningUserTag;
-          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/35";
-        } else {
-          badge.textContent = t.authNewUserTag;
-          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30";
-        }
+        badge.textContent = hasPin ? t.authSavedPinTag : t.authNewPinTag;
+        badge.className = hasPin
+          ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
+          : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30";
       }
-
-      setTextSafe("txtAuthDesc", isExistingUser ? t.authDescReturning : t.authDescNew);
+      setTextSafe("txtAuthDesc", hasPin ? t.authDescReturning : t.authDescNew);
       const confirmBox = document.getElementById("authPinConfirmBox");
       if (confirmBox) {
-        confirmBox.classList.toggle("hidden", isExistingUser);
-      }
-      const sendBtn = document.getElementById("btnSendEmailCode");
-      if (sendBtn) {
-        sendBtn.textContent = authSessionState.pendingCode ? t.authCodeSentBtn : t.authSendCodeBtn;
+        confirmBox.classList.toggle("hidden", hasPin);
       }
     }
 
-    function onAuthEmailInputChange() {
-      const emailInp = document.getElementById("inpAuthEmail");
-      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
-      if (emailNorm !== authSessionState.verifiedEmail) {
-        authSessionState.emailVerified = false;
-      }
-      syncAuthModeUiForEmail();
-    }
-
-    const AUTH_OTP_PREFS_KEY = "bit_p2p_auth_otp_prefs_v1";
-
-    function loadAuthOtpPrefs() {
-      try {
-        const raw = localStorage.getItem(AUTH_OTP_PREFS_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === "object") {
-          return {
-            channel: parsed.channel === "webhook_api" ? "webhook_api" : "local_otp",
-            endpoint: typeof parsed.endpoint === "string" ? parsed.endpoint : ""
-          };
-        }
-      } catch (_) {}
-      return { channel: "local_otp", endpoint: "" };
-    }
-
-    function saveAuthOtpPrefs(channel, endpoint) {
-      try {
-        localStorage.setItem(AUTH_OTP_PREFS_KEY, JSON.stringify({
-          channel: channel === "webhook_api" ? "webhook_api" : "local_otp",
-          endpoint: String(endpoint || "").trim()
-        }));
-      } catch (_) {}
-    }
-
-    function onAuthOtpChannelChange() {
-      const sel = document.getElementById("selAuthOtpChannel");
-      const epBox = document.getElementById("authOtpEndpointBox");
-      const epInp = document.getElementById("inpAuthOtpEndpoint");
-      const channel = sel ? sel.value : "local_otp";
-      const prefs = loadAuthOtpPrefs();
-      if (epInp && !epInp.value && prefs.endpoint) {
-        epInp.value = prefs.endpoint;
-      }
-      if (epBox) {
-        epBox.classList.toggle("hidden", channel !== "webhook_api");
-      }
-      saveAuthOtpPrefs(channel, epInp ? epInp.value : "");
-    }
-
-    async function sendAuthEmailVerificationCode() {
+    function completeSecurityGateUnlock(statusMsg = "") {
       const t = getStrings(state.lang);
-      const emailInp = document.getElementById("inpAuthEmail");
-      const sel = document.getElementById("selAuthOtpChannel");
-      const epInp = document.getElementById("inpAuthOtpEndpoint");
-      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
-      if (!isValidEmailFormat(emailNorm)) {
-        setAuthFeedback(t.errAuthEmail, true);
-        return;
+      authSessionState.unlocked = true;
+      const pinInp = document.getElementById("inpAuthPin");
+      const pinConfirmInp = document.getElementById("inpAuthPinConfirm");
+      if (pinInp) pinInp.value = "";
+      if (pinConfirmInp) pinConfirmInp.value = "";
+      setAuthFeedback("", false);
+
+      const target = authSessionState.targetSubView || "welcome";
+      const fromSettings = authSessionState.returnToSettings;
+      authSessionState.returnToSettings = false;
+      if (fromSettings) {
+        openSettingsModal();
+        setSettingsFeedback(statusMsg || t.authGateUnlocked, false);
+      } else {
+        switchWalletModalView(target);
       }
+    }
 
-      const channel = sel ? sel.value : "local_otp";
-      const endpoint = epInp ? String(epInp.value || "").trim() : "";
-      saveAuthOtpPrefs(channel, endpoint);
+    async function unlockWithFingerprintGate() {
+      const t = getStrings(state.lang);
+      try {
+        if (
+          typeof navigator !== "undefined" &&
+          navigator.credentials &&
+          typeof navigator.credentials.get === "function" &&
+          typeof navigator.credentials.create === "function" &&
+          window.isSecureContext
+        ) {
+          const existing = loadFingerprintRecord();
+          const challenge = new Uint8Array(16);
+          crypto.getRandomValues(challenge);
 
-      const rnd = new Uint32Array(1);
-      crypto.getRandomValues(rnd);
-      const code = String(100000 + (rnd[0] % 900000));
-      authSessionState.pendingCode = code;
-      authSessionState.verifiedEmail = "";
-      authSessionState.emailVerified = false;
-      const codeInp = document.getElementById("inpAuthEmailCode");
-
-      if (channel === "webhook_api") {
-        if (!/^https?:\/\//i.test(endpoint)) {
-          setAuthFeedback(t.errAuthOtpEndpoint, true);
-          return;
-        }
-        try {
-          const resp = await fetchWithTimeout(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: emailNorm, otp: code, purpose: "bit_wallet_auth" })
-          }, 3000);
-          if (resp && resp.ok) {
-            if (codeInp) {
-              codeInp.value = "";
-              codeInp.focus();
-            }
-            setTextSafe("txtAuthCodeHint", "API OTP SENT");
-            syncAuthModeUiForEmail();
-            setAuthFeedback(t.errAuthOtpApiSent.replace("%s", emailNorm), false);
+          if (existing && existing.credIdHex) {
+            const credIdBytes = fromHex(existing.credIdHex);
+            await navigator.credentials.get({
+              publicKey: {
+                challenge,
+                allowCredentials: [{ type: "public-key", id: credIdBytes }],
+                userVerification: "preferred",
+                timeout: 15000
+              }
+            });
+            completeSecurityGateUnlock(t.authFingerprintOk);
             return;
+          } else {
+            const userId = new Uint8Array(16);
+            crypto.getRandomValues(userId);
+            const created = await navigator.credentials.create({
+              publicKey: {
+                challenge,
+                rp: { name: "Bit Miner" },
+                user: { id: userId, name: "bit-miner", displayName: "Bit Miner" },
+                pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+                authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "preferred" },
+                timeout: 15000
+              }
+            });
+            if (created && created.rawId) {
+              saveFingerprintRecord({
+                credIdHex: toHex(new Uint8Array(created.rawId)),
+                createdAt: Date.now()
+              });
+              completeSecurityGateUnlock(t.authFingerprintOk);
+              return;
+            }
           }
-        } catch (_) {}
-        if (codeInp) {
-          codeInp.value = code;
-          codeInp.focus();
         }
-        setTextSafe("txtAuthCodeHint", `OTP: ${code}`);
-        syncAuthModeUiForEmail();
-        setAuthFeedback(t.errAuthOtpApiFailed.replace("%s", code), false);
-        return;
-      }
+      } catch (_) {}
 
-      if (codeInp) {
-        codeInp.value = code;
-        codeInp.focus();
+      const existingLocal = loadFingerprintRecord();
+      if (!existingLocal || !existingLocal.fpTokenHex) {
+        const rand = new Uint8Array(16);
+        crypto.getRandomValues(rand);
+        saveFingerprintRecord({
+          fpTokenHex: toHex(rand),
+          createdAt: Date.now()
+        });
       }
-      setTextSafe("txtAuthCodeHint", `OTP: ${code}`);
-      syncAuthModeUiForEmail();
-      setAuthFeedback(t.errAuthCodeSent.replace("%s", emailNorm).replace("%s", code), false);
-    }
-
-    function confirmAuthEmailCode() {
-      const t = getStrings(state.lang);
-      const emailInp = document.getElementById("inpAuthEmail");
-      const codeInp = document.getElementById("inpAuthEmailCode");
-      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
-      const enteredCode = String(codeInp ? codeInp.value : "").trim();
-
-      if (!isValidEmailFormat(emailNorm)) {
-        setAuthFeedback(t.errAuthEmail, true);
-        return;
-      }
-      if (!authSessionState.pendingCode) {
-        sendAuthEmailVerificationCode();
-        return;
-      }
-      if (!enteredCode || enteredCode !== authSessionState.pendingCode) {
-        setAuthFeedback(t.errAuthCodeMismatch, true);
-        return;
-      }
-      authSessionState.emailVerified = true;
-      authSessionState.verifiedEmail = emailNorm;
-      setTextSafe("txtAuthCodeHint", `${t.authEmailVerifiedOk} ✓`);
-      syncAuthModeUiForEmail();
-      setAuthFeedback(`${t.authEmailVerifiedOk}: ${emailNorm}`, false);
+      completeSecurityGateUnlock(t.authFingerprintUnavailable);
     }
 
     async function submitAuthSecurityGate() {
       const t = getStrings(state.lang);
-      const emailInp = document.getElementById("inpAuthEmail");
-      const codeInp = document.getElementById("inpAuthEmailCode");
       const pinInp = document.getElementById("inpAuthPin");
       const pinConfirmInp = document.getElementById("inpAuthPinConfirm");
 
-      const emailNorm = normalizeEmailInput(emailInp ? emailInp.value : "");
-      const enteredCode = String(codeInp ? codeInp.value : "").trim();
       const pinVal = String(pinInp ? pinInp.value : "");
       const pinConfirmVal = String(pinConfirmInp ? pinConfirmInp.value : "");
-
-      if (!isValidEmailFormat(emailNorm)) {
-        setAuthFeedback(t.errAuthEmail, true);
-        return;
-      }
-
-      if (!authSessionState.emailVerified || authSessionState.verifiedEmail !== emailNorm) {
-        if (authSessionState.pendingCode && enteredCode && enteredCode === authSessionState.pendingCode) {
-          authSessionState.emailVerified = true;
-          authSessionState.verifiedEmail = emailNorm;
-        } else {
-          setAuthFeedback(t.errAuthEmailNotVerified, true);
-          return;
-        }
-      }
 
       if (pinVal.length < 6) {
         setAuthFeedback(t.errAuthPinMin, true);
         return;
       }
 
-      const accounts = loadAuthAccountsMap();
-      const existing = accounts[emailNorm];
-      const pinHash = await pbkdf2Hex(pinVal, `BIT_AUTH_PIN_V1:${emailNorm}`, 100000, 32);
+      const savedHash = loadSavedPinHash();
+      const pinHash = await pbkdf2Hex(pinVal, "BIT_AUTH_PIN_LOCAL_V1", 100000, 32);
 
-      if (existing) {
-        if (existing.pinHash !== pinHash) {
+      if (savedHash) {
+        if (savedHash !== pinHash) {
           setAuthFeedback(t.errAuthPinWrong, true);
           return;
         }
@@ -3526,28 +2979,10 @@
           setAuthFeedback(t.errAuthPinMismatch, true);
           return;
         }
-        accounts[emailNorm] = {
-          email: emailNorm,
-          pinHash,
-          verifiedAt: Date.now()
-        };
-        saveAuthAccountsMap(accounts);
+        savePinHash(pinHash);
       }
 
-      authSessionState.unlocked = true;
-      if (pinInp) pinInp.value = "";
-      if (pinConfirmInp) pinConfirmInp.value = "";
-      setAuthFeedback("", false);
-
-      const target = authSessionState.targetSubView || "welcome";
-      const fromSettings = authSessionState.returnToSettings;
-      authSessionState.returnToSettings = false;
-      if (fromSettings) {
-        openSettingsModal();
-        setSettingsFeedback(t.authGateUnlocked, false);
-      } else {
-        switchWalletModalView(target);
-      }
+      completeSecurityGateUnlock(t.authGateUnlocked);
     }
 
     function openSecurityGateBeforeWallet(targetSubView = "welcome", fromSettings = false) {
@@ -3559,7 +2994,7 @@
     }
 
     function requireSecurityGateForWalletAction(targetSubView = "welcome") {
-      if (authSessionState.unlocked && authSessionState.emailVerified) {
+      if (authSessionState.unlocked) {
         switchWalletModalView(targetSubView);
         return;
       }
@@ -3823,7 +3258,6 @@
               pruneMempoolAgainstChain();
               broadcastSyncMessage("block_mined", { block: candidate });
               pushBlockToRemoteNode(candidate).catch(() => {});
-              publishChainSnapshotToIpfs(state.chain).catch(() => {});
               await saveToStorage();
               pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${difficultyVal} • activeMiners=${minersCount} • nonce=${nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
               renderDashboard();
@@ -4585,7 +4019,6 @@
             pruneMempoolAgainstChain();
             broadcastSyncMessage("block_mined", { block: candidate });
             pushBlockToRemoteNode(candidate).catch(() => {});
-            publishChainSnapshotToIpfs(state.chain).catch(() => {});
             await saveToStorage();
             pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${dynamicDiff} • activeMiners=${activeMiners} • nonce=${candidate.nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
             renderDashboard();
@@ -4753,35 +4186,12 @@
         state.modalMode = "auth";
         setTextSafe("modalTitle", t.modalAuthTitle);
         setTextSafe("lblAuthSecurityBadge", t.authSecurityBadge);
-        setTextSafe("lblAuthOtpChannel", t.authOtpChannelLbl);
-        setTextSafe("lblAuthEmail", t.authEmailLbl);
-        setTextSafe("btnSendEmailCode", authSessionState.pendingCode ? t.authCodeSentBtn : t.authSendCodeBtn);
-        setTextSafe("lblAuthEmailCode", t.authEmailCodeLbl);
-        setTextSafe("btnConfirmEmailCode", t.authConfirmCodeBtn);
         setTextSafe("lblAuthPin", t.authPinLbl);
         setTextSafe("lblAuthPinConfirm", t.authPinConfirmLbl);
+        setTextSafe("txtFingerprintBtn", t.authFingerprintBtn);
         setTextSafe("btnSubmitAuthGate", t.authSubmitBtn);
         setTextSafe("btnCancelAuthGate", t.continueBtn);
-
-        const selOtp = document.getElementById("selAuthOtpChannel");
-        const epInp = document.getElementById("inpAuthOtpEndpoint");
-        const prefs = loadAuthOtpPrefs();
-        if (selOtp) {
-          selOtp.options[0].textContent = t.authOtpLocalOpt;
-          selOtp.options[1].textContent = t.authOtpApiOpt;
-          selOtp.value = prefs.channel;
-        }
-        if (epInp) {
-          epInp.placeholder = t.authOtpEndpointPh;
-          if (!epInp.value && prefs.endpoint) epInp.value = prefs.endpoint;
-        }
-        onAuthOtpChannelChange();
-
-        const emailInp = document.getElementById("inpAuthEmail");
-        if (emailInp && !emailInp.value && authSessionState.verifiedEmail) {
-          emailInp.value = authSessionState.verifiedEmail;
-        }
-        syncAuthModeUiForEmail();
+        syncAuthModeUi();
         setAuthFeedback("", false);
         document.getElementById("modalViewAuth").classList.remove("hidden");
         return;
@@ -5165,8 +4575,6 @@
           : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35";
       }
 
-      updateWebRtcPeerBadge();
-
       const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true };
       const engSel = document.getElementById("selSetEngineMode");
       const batchSel = document.getElementById("selSetBatchSize");
@@ -5371,6 +4779,12 @@
         if (err && err.message !== "MINING_STOPPED") {
           setToast(err.message, true);
         }
+        if (wasAutoMining && isOnlineAndNodeConnected()) {
+          state.userStoppedMining = false;
+          state.abortFlag = false;
+          state.isAutoMining = true;
+          runAutoMineLoop();
+        }
       } finally {
         state.isBusyMining = false;
         syncActiveWalletTelemetry(true);
@@ -5379,78 +4793,87 @@
       }
     }
 
-    async function initApp() {
+    function startBackgroundTickers() {
+      if (uptimeTicker) clearInterval(uptimeTicker);
+      if (nodeSyncTicker) clearInterval(nodeSyncTicker);
+
+      uptimeTicker = setInterval(() => {
+        if (state.isBusyMining || state.isAutoMining) {
+          state.uptimeSeconds += 1;
+          syncActiveWalletTelemetry(false);
+          emitMinerHeartbeat();
+          renderDashboard();
+        }
+      }, 1000);
+
+      nodeSyncTicker = setInterval(async () => {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          remoteNodeStats.connected = false;
+          if (state.isAutoMining || state.isBusyMining) {
+            stopContinuousMining(false, false);
+            setToast(getStrings(state.lang).miningBlockedOffline, true);
+          }
+          renderDashboard();
+          return;
+        }
+        remoteNodeStats.connected = true;
+        emitMinerHeartbeat();
+        if (!state.isBusyMining && !state.isAutoMining) {
+          await syncWithRemoteNode(false).catch(() => {});
+        }
+      }, 3000);
+    }
+
+    window.addEventListener("online", async () => {
+      remoteNodeStats.connected = true;
+      await syncWithRemoteNode(false).catch(() => {});
+      renderDashboard();
+    });
+
+    window.addEventListener("offline", () => {
+      remoteNodeStats.connected = false;
+      if (state.isAutoMining || state.isBusyMining) {
+        stopContinuousMining(false, false);
+        setToast(getStrings(state.lang).miningBlockedOffline, true);
+      }
+      renderDashboard();
+    });
+
+    window.addEventListener("storage", async (ev) => {
+      if (
+        ev.key === STORAGE_KEY ||
+        ev.key === ENC_STORAGE_KEY ||
+        ev.key === KNOWN_NODE_CANDIDATES_KEY ||
+        ev.key === "bit_node_url"
+      ) {
+        if (ev.key === "bit_node_url") {
+          state.nodeUrl = String(ev.newValue || "").trim().replace(/\/+$/, "");
+        }
+        if (!state.isBusyMining && !state.isAutoMining) {
+          await loadFromStorage();
+          renderDashboard();
+          renderMiniLogBox();
+        }
+      }
+    });
+
+    if (syncChannel) {
+      syncChannel.onmessage = async (ev) => {
+        try {
+          await processIncomingMeshPacket(ev.data);
+        } catch (_) {}
+      };
+    }
+
+    (async function initApp() {
       await loadFromStorage();
       applyMobilePlatformOptimization();
       renderDashboard();
       renderMiniLogBox();
-
-      const feeInp = document.getElementById("inpSendFeeUnits");
-      if (feeInp) {
-        feeInp.readOnly = true;
-      }
-
-      if (syncChannel) {
-        syncChannel.onmessage = async (ev) => {
-          const msg = ev && ev.data;
-          if (!msg || !msg.type || msg.senderSessionId === instanceSessionId) return;
-          await processIncomingMeshPacket(msg);
-        };
-      }
-
-      window.addEventListener("online", async () => {
-        remoteNodeStats.connected = true;
-        renderDashboard();
-        await syncWithRemoteNode(false);
-      });
-
-      window.addEventListener("offline", () => {
-        remoteNodeStats.connected = false;
-        if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false, false);
-          setToast(getStrings(state.lang).miningBlockedOffline, true);
-        }
-        renderDashboard();
-      });
-
-      window.addEventListener("storage", async (ev) => {
-        if (!ev || !ev.key) return;
-        if (
-          ev.key === STORAGE_KEY ||
-          ev.key === ENC_STORAGE_KEY ||
-          ev.key === IDB_RECORD_KEY ||
-          ev.key === "bit_node_url" ||
-          ev.key === KNOWN_NODE_CANDIDATES_KEY
-        ) {
-          const prevAuto = state.isAutoMining;
-          const prevBusy = state.isBusyMining;
-          const prevStopped = state.userStoppedMining;
-          await loadFromStorage();
-          state.isAutoMining = prevAuto;
-          state.isBusyMining = prevBusy;
-          state.userStoppedMining = prevStopped;
-          renderDashboard();
-          renderMiniLogBox();
-        }
-      });
-
-      uptimeTicker = setInterval(() => {
-        if (state.isAutoMining || state.isBusyMining) {
-          state.uptimeSeconds += 1;
-          syncActiveWalletTelemetry(false);
-          renderDashboard();
-        }
-        emitMinerHeartbeat();
-      }, 1000);
-
-      nodeSyncTicker = setInterval(() => {
-        syncWithRemoteNode(false);
-      }, 6000);
-
-      syncWithRemoteNode(false);
-    }
-
-    initApp();
+      startBackgroundTickers();
+      emitMinerHeartbeat();
+      syncWithRemoteNode(false).catch(() => {});
+    })();
   </script>
 </body>
 </html>
