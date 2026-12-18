@@ -186,9 +186,9 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span id="txtAppTitle" class="text-sm font-extrabold tracking-tight text-white truncate">Bit Miner</span>
-            <span class="mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30">BIT</span>
+            <span id="badgeMeshState" class="mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30">MESH: INIT</span>
           </div>
-          <button id="btnHeaderAddr" type="button" onclick="openSecurityGateBeforeWallet('welcome', state.modalMode === 'settings')" class="mono text-[10px] text-slate-400 hover:text-sky-300 truncate block max-w-[190px] text-left transition">
+          <button id="btnHeaderAddr" type="button" onclick="openAcceptModal()" class="mono text-[10px] text-slate-400 hover:text-sky-300 truncate block max-w-[190px] text-left transition">
             bs:not-connected
           </button>
         </div>
@@ -301,9 +301,9 @@
       </button>
 
       <div class="grid grid-cols-3 gap-2">
-        <button id="btnNavWallet" type="button" onclick="openWalletModal('details')" class="action-tile rounded-2xl py-2 px-2 flex flex-col items-center justify-center gap-0.5">
-          <span class="text-sm">🔑</span>
-          <span id="txtNavWallet" class="text-[11px] font-bold text-slate-200 truncate">Wallet / 12w</span>
+        <button id="btnNavAccept" type="button" onclick="openAcceptModal()" class="action-tile rounded-2xl py-2 px-2 flex flex-col items-center justify-center gap-0.5 border-sky-500/25">
+          <span class="text-sm">📥</span>
+          <span id="txtNavAccept" class="text-[11px] font-bold text-sky-300 truncate">Accept</span>
         </button>
 
         <button id="btnNavHistory" type="button" onclick="openHistoryModal()" class="action-tile rounded-2xl py-2 px-2 flex flex-col items-center justify-center gap-0.5">
@@ -600,14 +600,37 @@
         </button>
       </div>
 
-      <!-- MODAL VIEW E: SEND BIT -->
-      <div id="modalViewSend" class="hidden flex-1 flex flex-col justify-between py-2 gap-2">
-        <div class="space-y-2.5 my-auto">
-          <div>
-            <label id="lblSendRecipient" for="inpSendTo" class="block text-[11px] font-semibold text-slate-300 mb-1">
+      <!-- MODAL VIEW E: SEND BIT + BARCODE/QRIS SCANNER -->
+      <div id="modalViewSend" class="hidden flex-1 flex flex-col justify-between py-2 gap-2 overflow-y-auto">
+        <div class="space-y-2 my-auto">
+          <div class="flex items-center justify-between gap-2">
+            <label id="lblSendRecipient" for="inpSendTo" class="block text-[11px] font-semibold text-slate-300">
               Recipient Address (bs:...)
             </label>
-            <input id="inpSendTo" type="text" placeholder="bs:..." class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2 mono text-xs text-white" />
+            <button id="btnToggleQrScan" type="button" onclick="toggleBarcodeScanner()" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-[10px] font-extrabold text-sky-300">
+              Scan QR / Barcode
+            </button>
+          </div>
+
+          <input id="inpSendTo" type="text" placeholder="bs:..." class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2 mono text-xs text-white" />
+
+          <div id="qrScannerPanel" class="hidden panel-dark rounded-xl p-2 space-y-1.5 border-sky-400/35">
+            <div class="flex items-center justify-between text-[10px] mono text-sky-300">
+              <span id="txtQrScanStatus">QRIS / BARCODE SCANNER</span>
+              <div class="flex items-center gap-2">
+                <label for="inpQrImageFile" class="text-amber-300 font-bold cursor-pointer">Upload QR</label>
+                <input id="inpQrImageFile" type="file" accept="image/*" class="hidden" onchange="decodeQrFromImageFile(event)" />
+                <button type="button" onclick="stopBarcodeScanner()" class="text-rose-300 font-bold">Stop</button>
+              </div>
+            </div>
+            <video id="qrScanVideo" playsinline autoplay muted class="w-full h-28 object-cover rounded-lg bg-black border border-slate-800"></video>
+            <canvas id="qrScanCanvas" class="hidden"></canvas>
+            <div class="flex items-center gap-1.5">
+              <input id="inpQrPayloadManual" type="text" placeholder="Paste QRIS / BIT_QRIS|bs:...|amount" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2 py-1.5 mono text-[10px] text-amber-200 focus:outline-none" />
+              <button type="button" onclick="applyBarcodePayloadToSend(document.getElementById('inpQrPayloadManual').value)" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-300 shrink-0">
+                Apply
+              </button>
+            </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -634,6 +657,51 @@
 
         <button id="btnSubmitSendTx" type="button" onclick="executeSendTransaction()" class="amber-cta w-full py-3 rounded-xl text-xs sm:text-sm font-extrabold shrink-0">
           Broadcast & Mine Tx
+        </button>
+      </div>
+
+      <!-- MODAL VIEW H: ACCEPT BIT (BARCODE / QRIS RECEIVE) -->
+      <div id="modalViewAccept" class="hidden flex-1 flex flex-col justify-between py-2 gap-2 overflow-y-auto">
+        <div class="space-y-2 my-auto">
+          <div class="panel-dark rounded-xl p-2.5 border-sky-400/35 flex flex-col items-center gap-2">
+            <div class="w-full flex items-center justify-between text-[10px] mono">
+              <span class="text-sky-300 font-bold">BIT • QRIS / BARCODE</span>
+              <span class="text-emerald-300">RECEIVE</span>
+            </div>
+
+            <div class="bg-white p-2.5 rounded-xl border border-slate-300 shadow">
+              <canvas id="canvasAcceptBarcode" width="144" height="144" class="block w-[144px] h-[144px]"></canvas>
+            </div>
+
+            <div class="w-full grid grid-cols-2 gap-1.5">
+              <div>
+                <label for="inpAcceptAmount" class="block text-[9px] mono text-slate-400 mb-0.5">Request Amount (BIT)</label>
+                <input id="inpAcceptAmount" type="text" inputmode="decimal" placeholder="Optional" oninput="renderAcceptBarcode()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2 py-1.5 mono text-[10px] text-white focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[9px] mono text-slate-400 mb-0.5">QRIS Payload</label>
+                <button id="btnCopyQrisPayload" type="button" onclick="copyTextValue(getAcceptQrisPayload(), 'btnCopyQrisPayload')" class="w-full py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 mono text-[10px] font-bold text-sky-300 truncate">
+                  Copy QRIS
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-dark rounded-xl p-2.5 space-y-1">
+            <label id="lblAcceptAddress" for="inpAcceptAddress" class="block text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              Your Wallet Address
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input id="inpAcceptAddress" type="text" readonly onclick="this.select()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2.5 py-1.5 mono text-[10px] text-emerald-300 focus:outline-none select-all" />
+              <button id="btnCopyAcceptAddress" type="button" onclick="copyTextValue(document.getElementById('inpAcceptAddress').value, 'btnCopyAcceptAddress', 'inpAcceptAddress')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[10px] font-extrabold text-emerald-200 shrink-0">
+                Copy
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btnCloseAccept" type="button" onclick="closeModal()" class="amber-cta w-full py-2.5 rounded-xl text-xs font-extrabold shrink-0">
+          Done
         </button>
       </div>
 
@@ -715,7 +783,7 @@
               </span>
             </div>
             <div class="flex items-center gap-1.5">
-              <input id="inpSetNodeUrl" type="url" placeholder="https://your-peer-node.example" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-sky-200" />
+              <input id="inpSetNodeUrl" type="url" readonly aria-readonly="true" placeholder="https://node.bitchain-bs.workers.dev" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-sky-200" />
               <button id="btnSaveNodeUrl" type="button" onclick="saveNodeUrlFromSettings()" class="px-2.5 py-2 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-[10px] font-extrabold text-amber-300 shrink-0">
                 Save
               </button>
@@ -771,6 +839,9 @@
               Ledger & Wallet Tools
             </div>
             <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnSetOpenWallet12w" type="button" onclick="openWalletModal('details')" class="px-2.5 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-[10px] font-bold text-amber-300">
+                🔑 Wallet / 12w
+              </button>
               <button id="btnSetClearMempool" type="button" onclick="clearPendingMempoolAction()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-amber-200">
                 Clear Mempool (0)
               </button>
@@ -783,7 +854,7 @@
               <button id="btnSetOpenWallet" type="button" onclick="openWalletModal('welcome')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-sky-300">
                 Create / Switch Wallet
               </button>
-              <button id="btnSetVerifyChain" type="button" onclick="runManualLedgerAudit()" class="col-span-2 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-violet-300">
+              <button id="btnSetVerifyChain" type="button" onclick="runManualLedgerAudit()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-violet-300">
                 Verify Chain & Ledger
               </button>
             </div>
@@ -803,23 +874,27 @@
   <script>
     const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
     const GENESIS_EPOCH_KEY = "bit_genesis_reset_v4_fresh";
-    const DEFAULT_CANDIDATE_NODES = [];
+    const PERMANENT_NODES = Object.freeze([
+      "https://node.bitchain-bs.workers.dev",
+      "https://node-2.bitchain-bs.workers.dev",
+      "https://node3.bitchain-bs.workers.dev",
+      "https://node4.bitchain-bs.workers.dev",
+      "https://node5.bitchain-bs.workers.dev"
+    ]);
+    const GLOBAL_P2P_TOPIC = "bitchain/bs/p2p/v4/mesh";
+    const GLOBAL_WSS_BROKERS = Object.freeze([
+      "wss://broker.emqx.io:8084/mqtt",
+      "wss://broker.hivemq.com:8884/mqtt",
+      "wss://test.mosquitto.org:8081/mqtt"
+    ]);
+    const DEFAULT_CANDIDATE_NODES = PERMANENT_NODES;
+    let activeNodeIndex = 0;
 
     const INITIAL_NODE_API_URL = (() => {
       try {
-        const params = new URLSearchParams(window.location.search || "");
-        const qNode = params.get("node") || params.get("peer");
-        if (qNode && /^https?:\/\//i.test(qNode.trim())) {
-          const clean = qNode.trim().replace(/\/+$/, "");
-          localStorage.setItem("bit_node_url", clean);
-          return clean;
-        }
-        const savedNode = localStorage.getItem("bit_node_url");
-        if (savedNode && /^https?:\/\//i.test(savedNode.trim())) {
-          return savedNode.trim().replace(/\/+$/, "");
-        }
+        localStorage.setItem("bit_node_url", PERMANENT_NODES[0]);
       } catch (_) {}
-      return "";
+      return PERMANENT_NODES[0];
     })();
 
     const UNITS_PER_BIT = 100_000_000n;
@@ -914,8 +989,10 @@
         mineOne: "Mine 1 Block (Eco)",
         stopBtn: "Stop Mining",
         navWallet: "Wallet / 12w",
+        navAccept: "Accept",
         navHistory: "History",
         navSend: "Send BIT",
+        modalAcceptTitle: "Accept BIT • Barcode / QRIS",
         modalWalletTitle: "Bit Wallet • 12 Words",
         modalHistoryTitle: "History, Curve & PoW Log",
         modalSendTitle: "Send Bit (BIT)",
@@ -1034,8 +1111,10 @@
         mineOne: "Tambang 1 Blok (Eco)",
         stopBtn: "Stop Mining",
         navWallet: "Dompet / 12w",
+        navAccept: "Terima",
         navHistory: "Riwayat",
         navSend: "Kirim BIT",
+        modalAcceptTitle: "Terima BIT • Barcode / QRIS",
         modalWalletTitle: "Dompet Bit • 12 Kata / Key",
         modalHistoryTitle: "Riwayat, Kurva & Log PoW",
         modalSendTitle: "Kirim Bit (BIT)",
@@ -1154,8 +1233,10 @@
         mineOne: "Minar 1 Bloque (Eco)",
         stopBtn: "Detener Minería",
         navWallet: "Billetera / 12p",
+        navAccept: "Aceptar",
         navHistory: "Historial",
         navSend: "Enviar BIT",
+        modalAcceptTitle: "Recibir BIT • Código / QRIS",
         modalWalletTitle: "Billetera Bit • 12 Palabras",
         modalHistoryTitle: "Historial, Curva y Registro PoW",
         modalSendTitle: "Enviar Bit (BIT)",
@@ -1274,8 +1355,10 @@
         mineOne: "挖 1 个区块 (节能)",
         stopBtn: "停止挖矿",
         navWallet: "钱包 / 12词",
+        navAccept: "收款",
         navHistory: "历史记录",
         navSend: "发送 BIT",
+        modalAcceptTitle: "接收 BIT • 条码 / QRIS",
         modalWalletTitle: "Bit 钱包 • 12 助记词",
         modalHistoryTitle: "历史、算力曲线与 PoW 日志",
         modalSendTitle: "发送 Bit (BIT)",
@@ -1394,8 +1477,10 @@
         mineOne: "تعدين كتلة واحدة (اقتصادي)",
         stopBtn: "إيقاف التعدين",
         navWallet: "المحفظة / 12 كلمة",
+        navAccept: "قبول",
         navHistory: "السجل",
         navSend: "إرسال BIT",
+        modalAcceptTitle: "استلام BIT • باركود / QRIS",
         modalWalletTitle: "محفظة Bit • 12 كلمة",
         modalHistoryTitle: "السجل والمنحنى وسجل PoW",
         modalSendTitle: "إرسال Bit (BIT)",
@@ -2064,7 +2149,7 @@
       if (peerActiveMiners && typeof peerActiveMiners === "object") {
         const nowSec = Math.floor(Date.now() / 1000);
         for (const [peerKey, peerInfo] of Object.entries(peerActiveMiners)) {
-          if (peerInfo && peerInfo.active && (nowSec - Number(peerInfo.ts || 0)) <= 12) {
+          if (peerInfo && peerInfo.active && (nowSec - Number(peerInfo.ts || 0)) <= 25) {
             miners.add(String(peerKey).trim().toLowerCase());
           }
         }
@@ -2345,6 +2430,7 @@
     const instanceSessionId = `peer_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     const peerActiveMiners = {};
     const discoveredPeerUrls = new Set();
+    const seenGlobalPackets = new Set();
     let remoteNodeStats = { activeMiners: 1, nextDifficulty: BASE_DIFFICULTY, connected: true };
     let syncChannel = null;
     try {
@@ -2355,8 +2441,177 @@
       syncChannel = null;
     }
 
-    async function processIncomingMeshPacket(msg) {
+    // === GLOBAL WSS MESH (MQTT OVER WEBSOCKET) ===
+    let globalMeshWs = null;
+    let globalMeshBrokerIdx = 0;
+    let globalMeshConnected = false;
+    let globalMeshReconnectTimer = null;
+
+    const mqttEncStr = (s) => {
+      const b = encoder.encode(String(s));
+      const o = new Uint8Array(2 + b.length);
+      o[0] = b.length >> 8;
+      o[1] = b.length & 255;
+      o.set(b, 2);
+      return o;
+    };
+    const mqttEncLen = (l) => {
+      const out = [];
+      do {
+        let d = l % 128;
+        l = Math.floor(l / 128);
+        if (l > 0) d |= 128;
+        out.push(d);
+      } while (l > 0);
+      return new Uint8Array(out);
+    };
+    const mqttPkt = (t, body) => {
+      const r = mqttEncLen(body.length);
+      const o = new Uint8Array(1 + r.length + body.length);
+      o[0] = t;
+      o.set(r, 1);
+      o.set(body, 1 + r.length);
+      return o;
+    };
+    const mqttConcat = (...arrs) => {
+      const o = new Uint8Array(arrs.reduce((a, b) => a + b.length, 0));
+      let p = 0;
+      for (const a of arrs) {
+        o.set(a, p);
+        p += a.length;
+      }
+      return o;
+    };
+    function mqttParsePayload(buf) {
+      const d = new Uint8Array(buf);
+      if (d.length < 4 || (d[0] & 0xf0) !== 0x30) return null;
+      let i = 1;
+      while (i < d.length && (d[i++] & 128));
+      if (i + 2 > d.length) return null;
+      i += 2 + ((d[i] << 8) | d[i + 1]);
+      if ((d[0] & 0x06) !== 0) i += 2;
+      return i < d.length ? decoder.decode(d.slice(i)) : null;
+    }
+
+    function updateMeshBadge() {
+      const el = document.getElementById("badgeMeshState");
+      if (!el) return;
+      if (globalMeshConnected) {
+        el.textContent = "MESH: LIVE";
+        el.className = "mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      } else if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        el.textContent = "MESH: OFFLINE";
+        el.className = "mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30";
+      } else {
+        el.textContent = "MESH: RETRY";
+        el.className = "mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30";
+      }
+    }
+
+    function publishPacketToGlobalMesh(packet) {
+      if (!globalMeshWs || globalMeshWs.readyState !== 1 || !globalMeshConnected) return;
+      try {
+        const jsonStr = JSON.stringify(packet);
+        const payload = encoder.encode(jsonStr);
+        if (payload.length > 250000) return;
+        globalMeshWs.send(mqttPkt(0x30, mqttConcat(mqttEncStr(GLOBAL_P2P_TOPIC), payload)));
+      } catch (_) {}
+    }
+
+    function connectGlobalMesh() {
+      if (typeof WebSocket === "undefined") return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (globalMeshReconnectTimer) {
+        clearTimeout(globalMeshReconnectTimer);
+        globalMeshReconnectTimer = null;
+      }
+      if (globalMeshWs) {
+        try { globalMeshWs.close(); } catch (_) {}
+        globalMeshWs = null;
+      }
+      globalMeshConnected = false;
+      updateMeshBadge();
+
+      const url = GLOBAL_WSS_BROKERS[globalMeshBrokerIdx % GLOBAL_WSS_BROKERS.length];
+      let ws;
+      try {
+        ws = new WebSocket(url, "mqtt");
+        ws.binaryType = "arraybuffer";
+      } catch (_) {
+        scheduleGlobalMeshReconnect();
+        return;
+      }
+      globalMeshWs = ws;
+
+      ws.onopen = () => {
+        if (globalMeshWs !== ws) return;
+        const clientId = ("bit_" + instanceSessionId).slice(0, 23);
+        try {
+          ws.send(mqttPkt(0x10, mqttConcat(mqttEncStr("MQTT"), new Uint8Array([4, 2, 0, 60]), mqttEncStr(clientId))));
+        } catch (_) {}
+      };
+
+      ws.onmessage = (ev) => {
+        if (globalMeshWs !== ws) return;
+        const d = new Uint8Array(ev.data);
+        const type = d[0] & 0xf0;
+        if (type === 0x20 && d[3] === 0) {
+          globalMeshConnected = true;
+          updateMeshBadge();
+          try {
+            ws.send(mqttPkt(0x82, mqttConcat(new Uint8Array([0, 1]), mqttEncStr(GLOBAL_P2P_TOPIC), new Uint8Array([0]))));
+          } catch (_) {}
+          publishPacketToGlobalMesh({
+            type: "chain_request",
+            senderSessionId: instanceSessionId,
+            pktId: `${instanceSessionId}_req_${Date.now()}`,
+            ts: Math.floor(Date.now() / 1000),
+            payload: { height: Math.max(0, state.chain.length - 1) }
+          });
+        } else if (type === 0x30) {
+          const raw = mqttParsePayload(ev.data);
+          if (!raw) return;
+          try {
+            const parsed = JSON.parse(raw);
+            processIncomingMeshPacket(parsed, true).catch(() => {});
+          } catch (_) {}
+        }
+      };
+
+      ws.onclose = () => {
+        if (globalMeshWs === ws) {
+          globalMeshConnected = false;
+          updateMeshBadge();
+          scheduleGlobalMeshReconnect();
+        }
+      };
+      ws.onerror = () => {
+        globalMeshConnected = false;
+        updateMeshBadge();
+      };
+    }
+
+    function scheduleGlobalMeshReconnect() {
+      if (globalMeshReconnectTimer) clearTimeout(globalMeshReconnectTimer);
+      const jitter = 2500 + Math.floor(Math.random() * 2500);
+      globalMeshReconnectTimer = setTimeout(() => {
+        globalMeshBrokerIdx = (globalMeshBrokerIdx + 1) % GLOBAL_WSS_BROKERS.length;
+        connectGlobalMesh();
+      }, jitter);
+    }
+
+    async function processIncomingMeshPacket(msg, fromGlobalMesh = false) {
       if (!msg || !msg.type || msg.senderSessionId === instanceSessionId) return;
+
+      const pktKey = msg.pktId ? String(msg.pktId) : "";
+      if (pktKey) {
+        if (seenGlobalPackets.has(pktKey)) return;
+        seenGlobalPackets.add(pktKey);
+        if (seenGlobalPackets.size > 600) {
+          const first = seenGlobalPackets.values().next().value;
+          seenGlobalPackets.delete(first);
+        }
+      }
 
       if (msg.type === "miner_heartbeat" && msg.payload) {
         const pAddr = String(msg.payload.address || msg.senderSessionId).trim().toLowerCase();
@@ -2396,35 +2651,70 @@
           if (check.valid) {
             state.chain = incomingChain;
             pruneMempoolAgainstChain();
+            // Race-abort active local worker so node immediately mines on new tip
+            if (state.isBusyMining) {
+              state.abortFlag = true;
+              if (activeWorker) {
+                try {
+                  activeWorker.postMessage({ type: "stop" });
+                  activeWorker.terminate();
+                } catch (_) {}
+                activeWorker = null;
+              }
+              fallbackLoopActive = false;
+            }
+            pushPowLog(`Global P2P tip updated to #${state.chain.length - 1}`);
             await saveToStorage();
             renderDashboard();
             renderMiniLogBox();
           }
         }
       } else if (msg.type === "chain_request" && state.chain.length > 1) {
-        const pkt = {
-          type: "chain_synced",
-          senderSessionId: instanceSessionId,
-          ts: Math.floor(Date.now() / 1000),
-          payload: { chain: state.chain }
-        };
-        if (syncChannel) {
-          try { syncChannel.postMessage(pkt); } catch (_) {}
+        const reqH = Number(msg.payload && msg.payload.height) || 0;
+        if (state.chain.length - 1 > reqH) {
+          const pkt = {
+            type: "chain_synced",
+            senderSessionId: instanceSessionId,
+            pktId: `${instanceSessionId}_tip_${state.chain.length}_${Date.now()}`,
+            ts: Math.floor(Date.now() / 1000),
+            payload: { chain: state.chain }
+          };
+          if (syncChannel) {
+            try { syncChannel.postMessage(pkt); } catch (_) {}
+          }
+          if (fromGlobalMesh || globalMeshConnected) {
+            publishPacketToGlobalMesh(pkt);
+          }
         }
       }
     }
 
     function getActiveNodeUrl() {
-      try {
-        if (state && typeof state.nodeUrl === "string" && /^https?:\/\//i.test(state.nodeUrl.trim())) {
-          return state.nodeUrl.trim().replace(/\/+$/, "");
-        }
-        const saved = localStorage.getItem("bit_node_url");
-        if (saved && /^https?:\/\//i.test(saved.trim())) {
-          return saved.trim().replace(/\/+$/, "");
-        }
-      } catch (_) {}
-      return String(INITIAL_NODE_API_URL || "").trim().replace(/\/+$/, "");
+      const idx = Math.max(0, Math.min(PERMANENT_NODES.length - 1, Number(activeNodeIndex) || 0));
+      return PERMANENT_NODES[idx];
+    }
+
+    function rotateToNextPermanentNode(failedUrl = "") {
+      const failedClean = String(failedUrl || "").trim().replace(/\/+$/, "");
+      if (!failedClean || failedClean === PERMANENT_NODES[activeNodeIndex]) {
+        activeNodeIndex = (activeNodeIndex + 1) % PERMANENT_NODES.length;
+      }
+      const nextUrl = PERMANENT_NODES[activeNodeIndex];
+      if (state) state.nodeUrl = nextUrl;
+      try { localStorage.setItem("bit_node_url", nextUrl); } catch (_) {}
+      return nextUrl;
+    }
+
+    function setActivePermanentNode(urlStr) {
+      const clean = String(urlStr || "").trim().replace(/\/+$/, "");
+      const idx = PERMANENT_NODES.indexOf(clean);
+      if (idx >= 0) {
+        activeNodeIndex = idx;
+        if (state) state.nodeUrl = PERMANENT_NODES[idx];
+        try { localStorage.setItem("bit_node_url", PERMANENT_NODES[idx]); } catch (_) {}
+        return PERMANENT_NODES[idx];
+      }
+      return getActiveNodeUrl();
     }
 
     function getNormalizedNodeUrl() {
@@ -2449,38 +2739,16 @@
 
     function rememberCandidateNodeUrl(urlStr) {
       const clean = String(urlStr || "").trim().replace(/\/+$/, "");
-      if (!/^https?:\/\//i.test(clean)) return;
-      discoveredPeerUrls.add(clean);
-      try {
-        const raw = localStorage.getItem(KNOWN_NODE_CANDIDATES_KEY);
-        const list = raw ? JSON.parse(raw) : [];
-        const merged = [clean].concat(Array.isArray(list) ? list : []).filter((u, idx, arr) =>
-          typeof u === "string" && /^https?:\/\//i.test(u) && arr.indexOf(u) === idx
-        ).slice(0, 16);
-        localStorage.setItem(KNOWN_NODE_CANDIDATES_KEY, JSON.stringify(merged));
-      } catch (_) {}
+      if (PERMANENT_NODES.includes(clean)) {
+        discoveredPeerUrls.add(clean);
+      }
     }
 
     function getCandidateNodeUrls() {
       const out = [];
-      const pushUrl = (u) => {
-        const clean = String(u || "").trim().replace(/\/+$/, "");
-        if (/^https?:\/\//i.test(clean) && !out.includes(clean)) {
-          out.push(clean);
-        }
-      };
-      pushUrl(getNormalizedNodeUrl());
-      for (const p of discoveredPeerUrls) {
-        pushUrl(p);
+      for (let i = 0; i < PERMANENT_NODES.length; i++) {
+        out.push(PERMANENT_NODES[(activeNodeIndex + i) % PERMANENT_NODES.length]);
       }
-      try {
-        const raw = localStorage.getItem(KNOWN_NODE_CANDIDATES_KEY);
-        const savedList = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(savedList)) {
-          savedList.forEach(pushUrl);
-        }
-      } catch (_) {}
-      DEFAULT_CANDIDATE_NODES.forEach(pushUrl);
       return out;
     }
 
@@ -2539,108 +2807,35 @@
         return foundPeer;
       }
 
-      setSettingsFeedback(`${t.setNodeOffline} (0 HTTP peers, P2P mesh active)`, false);
+      setSettingsFeedback(`${t.setNodeOffline} (0 HTTP peers, Global WSS Mesh ${globalMeshConnected ? "LIVE" : "RETRY"})`, false);
       return null;
     }
 
     async function setBitNodeUrl(newUrl, shouldReload = false) {
-      const clean = String(newUrl || "").trim().replace(/\/+$/, "");
-      if (!clean) {
-        state.nodeUrl = "";
-        try { localStorage.removeItem("bit_node_url"); } catch (_) {}
-        await saveToStorage();
-        return true;
-      }
-      if (!/^https?:\/\//i.test(clean)) return false;
-      state.nodeUrl = clean;
-      rememberCandidateNodeUrl(clean);
+      const current = getActiveNodeUrl();
+      state.nodeUrl = current;
       try {
-        localStorage.setItem("bit_node_url", clean);
+        localStorage.setItem("bit_node_url", current);
         localStorage.setItem(GENESIS_EPOCH_KEY, "1");
       } catch (_) {}
       await saveToStorage();
-      if (shouldReload) {
-        try {
-          window.location.reload();
-        } catch (_) {}
-      }
-      return true;
+      return false;
     }
 
-    async function syncWithRemoteNode(notifyManualStartWarning = false) {
-      const t = getStrings(state.lang);
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        remoteNodeStats.connected = false;
-        if (state.isAutoMining || state.isBusyMining) {
-          stopContinuousMining(false, false);
-          setToast(t.miningBlockedOffline, true);
-        }
-        renderDashboard();
-        return false;
-      }
-
-      remoteNodeStats.connected = true;
-      broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
-
+    async function pushChainToRemoteNode(chainArr) {
       const peerUrls = getCandidateNodeUrls();
+      if (!Array.isArray(chainArr) || chainArr.length <= 1 || !peerUrls.length) return false;
       for (const baseUrl of peerUrls) {
         try {
-          const data = await fetchNodeChainData(baseUrl);
-          if (!data) continue;
-          rememberCandidateNodeUrl(baseUrl);
-          if (Array.isArray(data.peers)) {
-            data.peers.forEach(rememberCandidateNodeUrl);
-          }
-          if (typeof data.activeMiners === "number") {
-            remoteNodeStats.activeMiners = Math.max(remoteNodeStats.activeMiners || 1, data.activeMiners);
-          }
-          if (typeof data.nextDifficulty === "number") {
-            remoteNodeStats.nextDifficulty = Math.max(remoteNodeStats.nextDifficulty || BASE_DIFFICULTY, data.nextDifficulty);
-          }
-
-          const remoteChain = Array.isArray(data.chain)
-            ? data.chain
-            : (Array.isArray(data.blocks) ? data.blocks : null);
-
-          if (remoteChain && remoteChain.length > 0) {
-            const remoteCheck = await verifyChainIntegrityStrict(remoteChain);
-            if (remoteCheck.valid && remoteChain.length > state.chain.length) {
-              state.chain = remoteChain;
-              broadcastSyncMessage("chain_synced", { chain: state.chain });
-            } else if (state.chain.length > remoteChain.length) {
-              for (let i = remoteChain.length; i < state.chain.length; i++) {
-                pushBlockToRemoteNode(state.chain[i]).catch(() => {});
-              }
-            }
-          }
-
-          const incomingMempool = Array.isArray(data.mempool)
-            ? data.mempool
-            : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
-          for (const tx of incomingMempool) {
-            if (tx && tx.txId && !state.mempool.some((m) => String(m.txId) === String(tx.txId))) {
-              if (await verifyTransactionSignature(tx)) {
-                state.mempool.push(tx);
-              }
-            }
-          }
+          const res = await fetchWithTimeout(`${baseUrl}/api/chain`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chain: chainArr })
+          }, 2500);
+          if (res && res.ok) return true;
         } catch (_) {}
       }
-
-      pruneMempoolAgainstChain();
-      await saveToStorage();
-
-      if (notifyManualStartWarning) {
-        const msg = t.nodeSyncedManualStart;
-        pushPowLog(`P2P full node synced at height #${Math.max(0, state.chain.length - 1)}.`);
-        setToast(msg, false);
-      }
-
-      if (!state.isBusyMining && !state.isAutoMining) {
-        renderDashboard();
-        renderMiniLogBox();
-      }
-      return true;
+      return false;
     }
 
     async function pushTxToRemoteNode(txPayload) {
@@ -2671,6 +2866,7 @@
       const peerUrls = getCandidateNodeUrls();
       if (!peerUrls.length) return { ok: true, p2pMesh: true };
       let anyOk = false;
+      let hadConflict = false;
       for (const baseUrl of peerUrls) {
         try {
           let res = await fetchWithTimeout(`${baseUrl}/api/block`, {
@@ -2693,17 +2889,127 @@
           if (res && res.ok) {
             anyOk = true;
           } else if (res && res.status === 409) {
-            await syncWithRemoteNode(false);
+            hadConflict = true;
           }
         } catch (_) {}
       }
+      if (hadConflict) {
+        await syncWithRemoteNode(false);
+        if (state.isBusyMining) {
+          state.abortFlag = true;
+          if (activeWorker) {
+            try {
+              activeWorker.postMessage({ type: "stop" });
+              activeWorker.terminate();
+            } catch (_) {}
+            activeWorker = null;
+          }
+          fallbackLoopActive = false;
+        }
+      }
       return { ok: anyOk || true, p2pMesh: true };
+    }
+
+    async function syncWithRemoteNode(notifyManualStartWarning = false) {
+      const t = getStrings(state.lang);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        remoteNodeStats.connected = false;
+        updateMeshBadge();
+        if (state.isAutoMining || state.isBusyMining) {
+          stopContinuousMining(false, false);
+          setToast(t.miningBlockedOffline, true);
+        }
+        renderDashboard();
+        return false;
+      }
+
+      remoteNodeStats.connected = true;
+      updateMeshBadge();
+      broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
+
+      const peerUrls = getCandidateNodeUrls();
+      let chainUpdated = false;
+      let switchedActive = false;
+      for (const baseUrl of peerUrls) {
+        try {
+          const data = await fetchNodeChainData(baseUrl);
+          if (!data) {
+            if (baseUrl === getActiveNodeUrl()) {
+              rotateToNextPermanentNode(baseUrl);
+            }
+            continue;
+          }
+          if (!switchedActive) {
+            setActivePermanentNode(baseUrl);
+            switchedActive = true;
+          }
+          rememberCandidateNodeUrl(baseUrl);
+          if (Array.isArray(data.peers)) {
+            data.peers.forEach(rememberCandidateNodeUrl);
+          }
+          if (typeof data.activeMiners === "number") {
+            remoteNodeStats.activeMiners = Math.max(remoteNodeStats.activeMiners || 1, data.activeMiners);
+          }
+          if (typeof data.nextDifficulty === "number") {
+            remoteNodeStats.nextDifficulty = Math.max(remoteNodeStats.nextDifficulty || BASE_DIFFICULTY, data.nextDifficulty);
+          }
+
+          const remoteChain = Array.isArray(data.chain)
+            ? data.chain
+            : (Array.isArray(data.blocks) ? data.blocks : null);
+
+          if (remoteChain && remoteChain.length > 0) {
+            const remoteCheck = await verifyChainIntegrityStrict(remoteChain);
+            if (remoteCheck.valid && remoteChain.length > state.chain.length) {
+              state.chain = remoteChain;
+              chainUpdated = true;
+              broadcastSyncMessage("chain_synced", { chain: state.chain });
+            } else if (state.chain.length > remoteChain.length) {
+              if (state.chain.length - remoteChain.length === 1) {
+                await pushBlockToRemoteNode(state.chain[state.chain.length - 1]);
+              } else {
+                await pushChainToRemoteNode(state.chain);
+              }
+            }
+          }
+
+          const incomingMempool = Array.isArray(data.mempool)
+            ? data.mempool
+            : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
+          for (const tx of incomingMempool) {
+            if (tx && tx.txId && !state.mempool.some((m) => String(m.txId) === String(tx.txId))) {
+              if (await verifyTransactionSignature(tx)) {
+                state.mempool.push(tx);
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      pruneMempoolAgainstChain();
+      await saveToStorage();
+
+      if (notifyManualStartWarning) {
+        const msg = t.nodeSyncedManualStart;
+        pushPowLog(`P2P full node synced at height #${Math.max(0, state.chain.length - 1)}.`);
+        setToast(msg, false);
+      }
+
+      if (!state.isBusyMining && !state.isAutoMining) {
+        renderDashboard();
+        renderMiniLogBox();
+      } else if (chainUpdated) {
+        renderDashboard();
+        renderMiniLogBox();
+      }
+      return true;
     }
 
     function broadcastSyncMessage(msgType, payload = {}) {
       const packet = {
         type: msgType,
         senderSessionId: instanceSessionId,
+        pktId: `${instanceSessionId}_${msgType}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         ts: Math.floor(Date.now() / 1000),
         payload
       };
@@ -2712,6 +3018,7 @@
           syncChannel.postMessage(packet);
         } catch (_) {}
       }
+      publishPacketToGlobalMesh(packet);
     }
 
     function emitMinerHeartbeat() {
@@ -2799,6 +3106,364 @@
       broadcastSyncMessage("tx_broadcast", { tx: txPayload });
       await pushTxToRemoteNode(txPayload);
       return state.mempool[0];
+    }
+
+    // === BARCODE / QRIS ACCEPT & SCAN ===
+    let qrScanStream = null;
+    let qrScanRafId = null;
+
+    function getAcceptQrisPayload() {
+      const addr = (state.wallet && state.wallet.address) ? String(state.wallet.address).trim().toLowerCase() : "";
+      const amtInp = document.getElementById("inpAcceptAmount");
+      const amtRaw = amtInp ? String(amtInp.value || "").trim() : "";
+      if (!addr) return "";
+      return amtRaw ? `BIT_QRIS|${addr}|${amtRaw}` : `BIT_QRIS|${addr}`;
+    }
+
+    function renderAcceptBarcode() {
+      const canvas = document.getElementById("canvasAcceptBarcode");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const size = canvas.width || 144;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+
+      const payload = getAcceptQrisPayload() || "BIT_QRIS|bs:not-connected";
+      const grid = 25;
+      const cell = Math.floor((size - 16) / grid);
+      const offset = Math.floor((size - cell * grid) / 2);
+
+      const drawFinder = (gx, gy) => {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(offset + gx * cell, offset + gy * cell, cell * 7, cell * 7);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(offset + (gx + 1) * cell, offset + (gy + 1) * cell, cell * 5, cell * 5);
+        ctx.fillStyle = "#5b21b6";
+        ctx.fillRect(offset + (gx + 2) * cell, offset + (gy + 2) * cell, cell * 3, cell * 3);
+      };
+
+      const isFinderCell = (r, c) =>
+        (r < 7 && c < 7) ||
+        (r < 7 && c >= grid - 7) ||
+        (r >= grid - 7 && c < 7);
+
+      const bits = [];
+      for (let i = 0; i < payload.length; i++) {
+        const code = payload.charCodeAt(i);
+        for (let b = 7; b >= 0; b--) {
+          bits.push((code >> b) & 1);
+        }
+      }
+      if (!bits.length) bits.push(1, 0, 1, 1);
+
+      let bitIdx = 0;
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          if (isFinderCell(r, c)) continue;
+          const mix = bits[bitIdx % bits.length] ^ ((r * 7 + c * 13 + bitIdx) % 2);
+          bitIdx += 1;
+          if (mix) {
+            ctx.fillStyle = "#090d16";
+            ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+          }
+        }
+      }
+
+      drawFinder(0, 0);
+      drawFinder(grid - 7, 0);
+      drawFinder(0, grid - 7);
+    }
+
+    async function openAcceptModal() {
+      stopBarcodeScanner();
+      clearModalFeedback();
+      await ensureWalletOrPrompt();
+      const t = getStrings(state.lang);
+      state.modalMode = "accept";
+      setTextSafe("modalTitle", t.modalAcceptTitle);
+      setTextSafe("btnCloseAccept", t.doneBtn);
+      const addrInp = document.getElementById("inpAcceptAddress");
+      if (addrInp) addrInp.value = state.wallet && state.wallet.address ? state.wallet.address : "";
+      renderAcceptBarcode();
+      hideAllModalViews();
+      document.getElementById("modalViewAccept").classList.remove("hidden");
+      document.getElementById("modalBackdrop").classList.remove("hidden");
+    }
+
+    function applyBarcodePayloadToSend(rawPayload) {
+      const raw = String(rawPayload || "").trim();
+      if (!raw) return;
+      let addrPart = raw;
+      let amtPart = "";
+
+      if (raw.toUpperCase().startsWith("BIT_QRIS|")) {
+        const parts = raw.split("|");
+        addrPart = String(parts[1] || "").trim();
+        amtPart = String(parts[2] || "").trim();
+      } else {
+        const matchAddr = raw.match(/bs:[0-9a-fA-F]{38}/);
+        if (matchAddr) addrPart = matchAddr[0];
+        const matchAmt = raw.match(/(?:amount|amt)=([0-9]+(?:\.[0-9]{1,8})?)/i);
+        if (matchAmt) amtPart = matchAmt[1];
+      }
+
+      const toInp = document.getElementById("inpSendTo");
+      if (toInp && addrPart) {
+        toInp.value = addrPart.toLowerCase();
+      }
+      const amtInp = document.getElementById("inpSendAmount");
+      if (amtInp && amtPart) {
+        amtInp.value = amtPart;
+      }
+      stopBarcodeScanner();
+      setToast(`QR/Barcode applied: ${addrPart.slice(0, 14)}...`, false);
+    }
+
+    function setQrScanStatus(msg, isErr = false) {
+      const el = document.getElementById("txtQrScanStatus");
+      if (!el) return;
+      el.textContent = msg;
+      el.className = isErr
+        ? "text-[10px] mono text-rose-300 font-bold truncate"
+        : "text-[10px] mono text-sky-300 font-bold truncate";
+    }
+
+    function decodeQrMatrixFromImageData(imageData) {
+      const w = imageData.width;
+      const h = imageData.height;
+      const d = imageData.data;
+      if (!w || !h || !d) return null;
+
+      const gray = new Uint8Array(w * h);
+      let sum = 0;
+      for (let i = 0, p = 0; i < w * h; i++, p += 4) {
+        const g = (d[p] * 299 + d[p + 1] * 587 + d[p + 2] * 114) / 1000;
+        gray[i] = g;
+        sum += g;
+      }
+      const threshold = sum / (w * h);
+
+      const bw = new Uint8Array(w * h);
+      for (let i = 0; i < gray.length; i++) {
+        bw[i] = gray[i] < threshold ? 1 : 0;
+      }
+
+      const candidates = [];
+      for (let y = 4; y < h - 4; y += 2) {
+        const runs = [];
+        let cur = bw[y * w];
+        let count = 1;
+        for (let x = 1; x < w; x++) {
+          const bit = bw[y * w + x];
+          if (bit === cur) {
+            count++;
+          } else {
+            runs.push({ x: x - count, len: count, val: cur });
+            cur = bit;
+            count = 1;
+          }
+        }
+        runs.push({ x: w - count, len: count, val: cur });
+
+        for (let i = 0; i + 4 < runs.length; i++) {
+          const r0 = runs[i], r1 = runs[i + 1], r2 = runs[i + 2], r3 = runs[i + 3], r4 = runs[i + 4];
+          if (r0.val === 1 && r1.val === 0 && r2.val === 1 && r3.val === 0 && r4.val === 1) {
+            const unit = (r0.len + r1.len + r2.len + r3.len + r4.len) / 7;
+            if (unit >= 1.2) {
+              const ok0 = Math.abs(r0.len - unit) <= unit * 0.65;
+              const ok1 = Math.abs(r1.len - unit) <= unit * 0.65;
+              const ok2 = Math.abs(r2.len - unit * 3) <= unit * 1.4;
+              const ok3 = Math.abs(r3.len - unit) <= unit * 0.65;
+              const ok4 = Math.abs(r4.len - unit) <= unit * 0.65;
+              if (ok0 && ok1 && ok2 && ok3 && ok4) {
+                const cx = r0.x + (r0.len + r1.len + r2.len + r3.len + r4.len) / 2;
+                candidates.push({ cx, cy: y, unit });
+              }
+            }
+          }
+        }
+      }
+
+      if (candidates.length < 2) return null;
+
+      const clusters = [];
+      for (const c of candidates) {
+        let placed = false;
+        for (const cl of clusters) {
+          if (Math.hypot(c.cx - cl.cx, c.cy - cl.cy) < Math.max(12, c.unit * 5)) {
+            cl.cx = (cl.cx * cl.n + c.cx) / (cl.n + 1);
+            cl.cy = (cl.cy * cl.n + c.cy) / (cl.n + 1);
+            cl.unit = (cl.unit * cl.n + c.unit) / (cl.n + 1);
+            cl.n += 1;
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) clusters.push({ cx: c.cx, cy: c.cy, unit: c.unit, n: 1 });
+      }
+
+      if (clusters.length < 2) return null;
+      clusters.sort((a, b) => b.n - a.n);
+
+      const top3 = clusters.slice(0, Math.min(3, clusters.length));
+      const minX = Math.max(0, Math.min(...top3.map((p) => p.cx)) - top3[0].unit * 4);
+      const maxX = Math.min(w - 1, Math.max(...top3.map((p) => p.cx)) + top3[0].unit * 18);
+      const minY = Math.max(0, Math.min(...top3.map((p) => p.cy)) - top3[0].unit * 4);
+      const maxY = Math.min(h - 1, Math.max(...top3.map((p) => p.cy)) + top3[0].unit * 18);
+
+      const boxW = maxX - minX;
+      const boxH = maxY - minY;
+      if (boxW < 24 || boxH < 24) return null;
+
+      const stepX = boxW / 21;
+      const stepY = boxH / 21;
+      const bytes = [];
+      let curByte = 0;
+      let bitCount = 0;
+
+      for (let gy = 0; gy < 21; gy++) {
+        for (let gx = 0; gx < 21; gx++) {
+          const sx = Math.min(w - 1, Math.max(0, Math.floor(minX + (gx + 0.5) * stepX)));
+          const sy = Math.min(h - 1, Math.max(0, Math.floor(minY + (gy + 0.5) * stepY)));
+          const bit = bw[sy * w + sx];
+          curByte = (curByte << 1) | bit;
+          bitCount++;
+          if (bitCount === 8) {
+            bytes.push(curByte);
+            curByte = 0;
+            bitCount = 0;
+          }
+        }
+      }
+
+      const rawStr = bytes.map((b) => (b >= 32 && b <= 126 ? String.fromCharCode(b) : "")).join("");
+      const qrisMatch = rawStr.match(/BIT_QRIS\|bs:[0-9a-fA-F]{38}(?:\|[0-9]+(?:\.[0-9]{1,8})?)?/i);
+      if (qrisMatch) return qrisMatch[0];
+      const addrMatch = rawStr.match(/bs:[0-9a-fA-F]{38}/i);
+      if (addrMatch) return addrMatch[0].toLowerCase();
+      return null;
+    }
+
+    async function decodeQrFromImageFile(event) {
+      const file = event && event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) return;
+      setQrScanStatus("Decoding image...", false);
+
+      try {
+        const bitmap = await createImageBitmap(file);
+        const canvas = document.getElementById("qrScanCanvas");
+        if (!canvas) return;
+        const maxSide = 512;
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(64, Math.floor(bitmap.width * scale));
+        canvas.height = Math.max(64, Math.floor(bitmap.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        if (typeof BarcodeDetector !== "undefined") {
+          try {
+            const det = new BarcodeDetector({ formats: ["qr_code", "data_matrix", "code_128"] });
+            const found = await det.detect(canvas);
+            if (found && found.length > 0 && found[0].rawValue) {
+              applyBarcodePayloadToSend(found[0].rawValue);
+              return;
+            }
+          } catch (_) {}
+        }
+
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const decoded = decodeQrMatrixFromImageData(imgData);
+        if (decoded) {
+          applyBarcodePayloadToSend(decoded);
+        } else {
+          setQrScanStatus("QR not read; paste payload below", true);
+        }
+      } catch (_) {
+        setQrScanStatus("Image error; paste payload below", true);
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    function stopBarcodeScanner() {
+      if (qrScanRafId) {
+        cancelAnimationFrame(qrScanRafId);
+        qrScanRafId = null;
+      }
+      if (qrScanStream && typeof qrScanStream.getTracks === "function") {
+        try {
+          qrScanStream.getTracks().forEach((tr) => tr.stop());
+        } catch (_) {}
+      }
+      qrScanStream = null;
+      const panel = document.getElementById("qrScannerPanel");
+      if (panel) panel.classList.add("hidden");
+    }
+
+    async function toggleBarcodeScanner() {
+      const panel = document.getElementById("qrScannerPanel");
+      if (!panel) return;
+      if (!panel.classList.contains("hidden")) {
+        stopBarcodeScanner();
+        return;
+      }
+      panel.classList.remove("hidden");
+      setQrScanStatus("Starting camera...", false);
+
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        setQrScanStatus("No camera API; upload QR or paste", true);
+        return;
+      }
+
+      try {
+        qrScanStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        const video = document.getElementById("qrScanVideo");
+        const canvas = document.getElementById("qrScanCanvas");
+        if (video) {
+          video.srcObject = qrScanStream;
+          await video.play().catch(() => {});
+        }
+        setQrScanStatus("Scanning QR / Barcode...", false);
+
+        const hasDetector = typeof BarcodeDetector !== "undefined";
+        const detector = hasDetector
+          ? new BarcodeDetector({ formats: ["qr_code", "data_matrix", "code_128"] })
+          : null;
+
+        const scanFrame = async () => {
+          if (!qrScanStream || !video || panel.classList.contains("hidden")) return;
+          try {
+            if (video.readyState >= 2) {
+              if (detector) {
+                const codes = await detector.detect(video);
+                if (Array.isArray(codes) && codes.length > 0 && codes[0].rawValue) {
+                  applyBarcodePayloadToSend(codes[0].rawValue);
+                  return;
+                }
+              }
+              if (canvas) {
+                const ctx = canvas.getContext("2d");
+                canvas.width = 240;
+                canvas.height = 180;
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const jsDecoded = decodeQrMatrixFromImageData(imgData);
+                if (jsDecoded) {
+                  applyBarcodePayloadToSend(jsDecoded);
+                  return;
+                }
+              }
+            }
+          } catch (_) {}
+          qrScanRafId = requestAnimationFrame(scanFrame);
+        };
+        qrScanRafId = requestAnimationFrame(scanFrame);
+      } catch (_) {
+        setQrScanStatus("Camera blocked; upload QR or paste", true);
+      }
     }
 
     // === PIN & FINGERPRINT SECURITY GATE ===
@@ -3256,7 +3921,7 @@
               recordHashrateSample(finalRate);
               state.chain.push(candidate);
               pruneMempoolAgainstChain();
-              broadcastSyncMessage("block_mined", { block: candidate });
+              broadcastSyncMessage("block_mined", { block: candidate, chain: state.chain });
               pushBlockToRemoteNode(candidate).catch(() => {});
               await saveToStorage();
               pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${difficultyVal} • activeMiners=${minersCount} • nonce=${nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
@@ -3744,13 +4409,15 @@
       setTextSafe("txtValidationLabel", t.validationActive);
       setTextSafe("lblStatHashrate", t.statHashrate);
       setTextSafe("lblStatUptime", t.statUptime);
-      setTextSafe("txtNavWallet", t.navWallet);
+      setTextSafe("txtNavAccept", t.navAccept);
       setTextSafe("txtNavHistory", t.navHistory);
       setTextSafe("txtNavSend", t.navSend);
+      setTextSafe("btnSetOpenWallet12w", `🔑 ${t.navWallet}`);
       setTextSafe("valHistCapLabel", t.histCapLabel);
       setTextSafe("valAboutMaxSupply", t.aboutMaxSupplyVal);
       setTextSafe("valAboutMaxSupplyUnits", t.aboutMaxSupplyUnits);
       syncAutoGasAcrossWindows(false);
+      updateMeshBadge();
 
       const activeAddr = state.wallet && state.wallet.address ? state.wallet.address : null;
       setTextSafe("btnHeaderAddr", activeAddr || "bs:not-connected");
@@ -4017,7 +4684,7 @@
             recordHashrateSample(finalRate);
             state.chain.push(candidate);
             pruneMempoolAgainstChain();
-            broadcastSyncMessage("block_mined", { block: candidate });
+            broadcastSyncMessage("block_mined", { block: candidate, chain: state.chain });
             pushBlockToRemoteNode(candidate).catch(() => {});
             await saveToStorage();
             pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${dynamicDiff} • activeMiners=${activeMiners} • nonce=${candidate.nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
@@ -4026,82 +4693,15 @@
           }
         };
 
-        try {
-          w.postMessage({
-            type: "mine",
-            prefix,
-            targetHex: "0x" + activeTarget.toString(16).padStart(64, "0"),
-            startNonce: 0,
-            batch: batchPref
-          });
-        } catch (_) {
-          settled = true;
-          try { w.terminate(); } catch (__) {}
-          if (activeWorker === w) activeWorker = null;
-          runFallbackPoWSearch(prefix, nextIndex, prev.hash, ts, dynamicDiff, activeMiners, activeTarget, rewardUnits, feesUnits, selectedTx, resolve, reject);
-        }
+        const startNonce = Math.floor(Math.random() * 1000000);
+        w.postMessage({
+          type: "mine",
+          prefix,
+          targetHex: "0x" + activeTarget.toString(16),
+          startNonce,
+          batch: batchPref
+        });
       });
-    }
-
-    async function runAutoMineLoop() {
-      const t = getStrings(state.lang);
-      if (autoMineTimer) {
-        clearTimeout(autoMineTimer);
-        autoMineTimer = null;
-      }
-      if (!state.isAutoMining || state.abortFlag || state.userStoppedMining || !isOnlineAndNodeConnected()) {
-        if (!isOnlineAndNodeConnected()) {
-          stopContinuousMining(false, false);
-          setToast(t.miningBlockedOffline, true);
-        }
-        state.isBusyMining = false;
-        renderDashboard();
-        return;
-      }
-
-      try {
-        const mined = await mineConsensusBlockWithWorker(null, true);
-        const rewStr = formatUnits(BigInt(mined.rewardUnits));
-        setToast(t.blockFound.replace("%d", String(mined.index)).replace("%s", rewStr), false);
-      } catch (err) {
-        if (err && err.message !== "MINING_STOPPED" && err.message !== "WALLET_REQUIRED") {
-          setToast(err.message || "PoW error, retrying...", false);
-          pushPowLog(`Recovering miner loop (${err.message || "retry"})...`);
-        }
-      } finally {
-        state.isBusyMining = false;
-        syncActiveWalletTelemetry(false);
-        emitMinerHeartbeat();
-        renderDashboard();
-      }
-
-      if (state.isAutoMining && !state.abortFlag && !state.userStoppedMining) {
-        autoMineTimer = setTimeout(() => {
-          runAutoMineLoop();
-        }, 180);
-      }
-    }
-
-    async function handleCoinTap() {
-      const t = getStrings(state.lang);
-      if (state.isAutoMining || state.isBusyMining) {
-        stopContinuousMining(true, true);
-        return;
-      }
-      const onlineOk = await ensureOnlineNodeBeforeMining();
-      if (!onlineOk) {
-        setToast(t.miningBlockedOffline, true);
-        renderDashboard();
-        return;
-      }
-      if (!(await ensureWalletOrPrompt())) return;
-      state.userStoppedMining = false;
-      state.abortFlag = false;
-      state.isAutoMining = true;
-      syncActiveWalletTelemetry(true);
-      emitMinerHeartbeat();
-      renderDashboard();
-      runAutoMineLoop();
     }
 
     function handleCoinPointerDown() {
@@ -4114,29 +4714,76 @@
       if (btn) btn.classList.remove("is-pressed");
     }
 
+    async function handleCoinTap() {
+      const t = getStrings(state.lang);
+      if (state.isAutoMining || state.isBusyMining) {
+        stopContinuousMining(true, true);
+        return;
+      }
+      if (!(await ensureOnlineNodeBeforeMining())) {
+        setToast(t.miningBlockedOffline, true);
+        renderDashboard();
+        return;
+      }
+      if (!(await ensureWalletOrPrompt())) return;
+      state.userStoppedMining = false;
+      state.isAutoMining = true;
+      state.abortFlag = false;
+      emitMinerHeartbeat();
+      renderDashboard();
+      runContinuousMiningLoop();
+    }
+
+    async function runContinuousMiningLoop() {
+      if (!state.isAutoMining || state.abortFlag || state.userStoppedMining) return;
+      const t = getStrings(state.lang);
+      if (!(await ensureOnlineNodeBeforeMining())) {
+        stopContinuousMining(false, false);
+        setToast(t.miningBlockedOffline, true);
+        return;
+      }
+      try {
+        const blk = await mineConsensusBlockWithWorker(null, true);
+        const rewardFormatted = formatUnits(BigInt(blk.rewardUnits || "0"));
+        setToast(t.blockFound.replace("%d", blk.index).replace("%s", rewardFormatted), false);
+      } catch (err) {
+        if (!state.isAutoMining || state.abortFlag || state.userStoppedMining) return;
+        setToast(err.message || "Mining interrupted", true);
+      } finally {
+        state.isBusyMining = false;
+        syncActiveWalletTelemetry(true);
+        renderDashboard();
+      }
+
+      if (state.isAutoMining && !state.abortFlag && !state.userStoppedMining) {
+        autoMineTimer = setTimeout(() => {
+          runContinuousMiningLoop();
+        }, 120);
+      }
+    }
+
     async function mineSingleBlockAction() {
       const t = getStrings(state.lang);
       if (state.isAutoMining || state.isBusyMining) {
         stopContinuousMining(true, true);
         return;
       }
-      const onlineOk = await ensureOnlineNodeBeforeMining();
-      if (!onlineOk) {
+      if (!(await ensureOnlineNodeBeforeMining())) {
         setToast(t.miningBlockedOffline, true);
         renderDashboard();
         return;
       }
       if (!(await ensureWalletOrPrompt())) return;
-
       state.userStoppedMining = false;
       state.abortFlag = false;
+      emitMinerHeartbeat();
       try {
-        const mined = await mineConsensusBlockWithWorker(null, false);
-        const rewStr = formatUnits(BigInt(mined.rewardUnits));
-        setToast(t.blockFound.replace("%d", String(mined.index)).replace("%s", rewStr), false);
+        const blk = await mineConsensusBlockWithWorker(null, false);
+        const rewardFormatted = formatUnits(BigInt(blk.rewardUnits || "0"));
+        setToast(t.blockFound.replace("%d", blk.index).replace("%s", rewardFormatted), false);
       } catch (err) {
-        if (err && err.message !== "MINING_STOPPED" && err.message !== "WALLET_REQUIRED") {
-          setToast(err.message, true);
+        if (err && err.message !== "MINING_STOPPED") {
+          setToast(err.message || "Block mining failed", true);
         }
       } finally {
         state.isBusyMining = false;
@@ -4157,6 +4804,7 @@
         "modalViewSignIn",
         "modalViewHistory",
         "modalViewSend",
+        "modalViewAccept",
         "modalViewAbout",
         "modalViewSettings"
       ]) {
@@ -4165,346 +4813,16 @@
       }
     }
 
-    function openWalletModal(subView = "details") {
+    function closeModal() {
+      stopBarcodeScanner();
+      state.modalMode = null;
       clearModalFeedback();
-      const t = getStrings(state.lang);
-      state.modalMode = "wallet";
-      setTextSafe("modalTitle", t.modalWalletTitle);
-      document.getElementById("modalBackdrop").classList.remove("hidden");
-      const targetView = subView === "details" && !(state.wallet && state.wallet.address)
-        ? "welcome"
-        : subView;
-      switchWalletModalView(targetView);
-    }
-
-    function switchWalletModalView(subView) {
-      clearModalFeedback();
-      const t = getStrings(state.lang);
-      hideAllModalViews();
-
-      if (subView === "auth") {
-        state.modalMode = "auth";
-        setTextSafe("modalTitle", t.modalAuthTitle);
-        setTextSafe("lblAuthSecurityBadge", t.authSecurityBadge);
-        setTextSafe("lblAuthPin", t.authPinLbl);
-        setTextSafe("lblAuthPinConfirm", t.authPinConfirmLbl);
-        setTextSafe("txtFingerprintBtn", t.authFingerprintBtn);
-        setTextSafe("btnSubmitAuthGate", t.authSubmitBtn);
-        setTextSafe("btnCancelAuthGate", t.continueBtn);
-        syncAuthModeUi();
-        setAuthFeedback("", false);
-        document.getElementById("modalViewAuth").classList.remove("hidden");
-        return;
-      }
-
-      if (subView === "details") {
-        setTextSafe("modalTitle", t.walletDetailsTitle);
-        setTextSafe("txtWalletDetailsHint", t.walletDetailsHint);
-        setTextSafe("lblDetailPhrase", t.detailPhraseLbl);
-        setTextSafe("lblDetailPrivKey", t.detailPrivKeyLbl);
-        setTextSafe("lblDetailAddress", t.detailAddressLbl);
-        setTextSafe("btnSwitchWalletFromDetails", t.switchWalletBtn);
-        setTextSafe("btnCloseWalletDetails", t.doneBtn);
-        for (const btnId of ["btnCopyDetailPhrase", "btnCopyDetailPrivKey", "btnCopyDetailAddress"]) {
-          setTextSafe(btnId, t.copy);
-        }
-
-        const w = state.wallet || {};
-        const phraseInp = document.getElementById("inpDetailPhrase");
-        const privInp = document.getElementById("inpDetailPrivKey");
-        const addrInp = document.getElementById("inpDetailAddress");
-
-        if (phraseInp) {
-          phraseInp.value = w.phrase && String(w.phrase).trim()
-            ? String(w.phrase).trim()
-            : t.noPhraseImported;
-        }
-        if (privInp) {
-          privInp.value = w.privKeyHex ? String(w.privKeyHex).trim() : "";
-        }
-        if (addrInp) {
-          addrInp.value = w.address ? String(w.address).trim() : "";
-        }
-
-        document.getElementById("modalViewWalletDetails").classList.remove("hidden");
-        return;
-      }
-
-      if (subView === "create") {
-        setTextSafe("modalTitle", t.createBtn);
-        setTextSafe("btnBackCreateToWelcome", t.backBtn);
-        setTextSafe("btnRegen12Words", t.new12Btn);
-        setTextSafe("lblGeneratedPhrase", t.genPhraseLbl);
-        setTextSafe("btnSmallCopyPhrase", t.copy);
-        setTextSafe("txtSavePhraseHint", t.savePhraseHint);
-        setTextSafe("btnVerifyCreatedWallet", t.verifyCreateBtn);
-        state.pendingPhrase = generateRandom12Phrase();
-        document.getElementById("txtGeneratedPhrase").textContent = state.pendingPhrase;
-        document.getElementById("modalViewCreate").classList.remove("hidden");
-      } else if (subView === "signin") {
-        setTextSafe("modalTitle", t.signInBtn);
-        setTextSafe("btnBackSignInToWelcome", t.backBtn);
-        setTextSafe("btnFillSample12", t.sample12Btn);
-        setTextSafe("lblPaste12Words", t.paste12Lbl);
-        document.getElementById("taSignInPhrase").placeholder = t.paste12Ph;
-        setTextSafe("exportJsonBtn", t.exportJsonBtn);
-        setTextSafe("importJsonBtn", t.importJsonBtn);
-        setTextSafe("btnVerifySignInPhrase", t.verifySignInBtn);
-        document.getElementById("taSignInPhrase").value = "";
-        document.getElementById("modalViewSignIn").classList.remove("hidden");
-      } else {
-        setTextSafe("modalTitle", t.modalWalletTitle);
-        setTextSafe("txtModalWelcomeDesc", t.welcomeDesc);
-        setTextSafe("btnOpenCreateView", t.createBtn);
-        setTextSafe("btnOpenSignInView", t.signInBtn);
-        setTextSafe("btnContinueDashModal", t.continueBtn);
-        document.getElementById("modalViewWelcome").classList.remove("hidden");
-      }
-    }
-
-    function regeneratePendingPhrase() {
-      clearModalFeedback();
-      const t = getStrings(state.lang);
-      state.pendingPhrase = generateRandom12Phrase();
-      document.getElementById("txtGeneratedPhrase").textContent = state.pendingPhrase;
-      setTextSafe("btnSmallCopyPhrase", t.copy);
-    }
-
-    function fillSample12Words() {
-      clearModalFeedback();
-      document.getElementById("taSignInPhrase").value =
-        "amber anchor atlas aurora beacon binary breeze bronze canyon cipher cobalt comet";
-    }
-
-    async function copyTextValue(val, btnId = null, sourceNodeId = null) {
-      const t = getStrings(state.lang);
-      let text = String(val || "").trim();
-      if (!text && sourceNodeId) {
-        const srcEl = document.getElementById(sourceNodeId);
-        if (srcEl) {
-          text = String(srcEl.value !== undefined && srcEl.tagName === "INPUT" ? srcEl.value : srcEl.textContent || "").trim();
-        }
-      }
-      if (!text) return;
-
-      const now = Date.now();
-      if (text === lastCopiedValue && (now - lastCopiedStamp) < 1200) return;
-      lastCopiedValue = text;
-      lastCopiedStamp = now;
-
-      let copiedOk = false;
-      try {
-        if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === "function") {
-          await navigator.clipboard.writeText(text);
-          copiedOk = true;
-        }
-      } catch (_) {
-        copiedOk = false;
-      }
-
-      if (!copiedOk) {
-        try {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          ta.setAttribute("readonly", "");
-          ta.style.position = "fixed";
-          ta.style.top = "0";
-          ta.style.left = "0";
-          ta.style.opacity = "0.01";
-          document.body.appendChild(ta);
-          ta.focus();
-          ta.select();
-          ta.setSelectionRange(0, text.length);
-          copiedOk = Boolean(document.execCommand("copy"));
-          document.body.removeChild(ta);
-        } catch (_) {
-          copiedOk = false;
-        }
-      }
-
-      if (btnId) {
-        const btn = document.getElementById(btnId);
-        if (btn) {
-          const origLabel = btn.dataset.origLabel || btn.textContent;
-          btn.dataset.origLabel = origLabel;
-          btn.textContent = copiedOk ? t.copied : origLabel;
-          setTimeout(() => {
-            btn.textContent = btn.dataset.origLabel || t.copy;
-          }, 1200);
-        }
-      }
-    }
-
-    async function verifyCreatedPhraseAndEnter() {
-      const t = getStrings(state.lang);
-      try {
-        const derived = await deriveWalletFrom12Phrase(state.pendingPhrase);
-        activateWalletProfile(derived);
-        state.pendingPhrase = "";
-        closeModal();
-        renderDashboard();
-        renderMiniLogBox();
-        const msg = `${t.walletReady} ${derived.address}`;
-        setToast(msg, false);
-        pushPowLog(msg);
-      } catch (err) {
-        setToast(err.message, true);
-      }
-    }
-
-    async function verifySignInPhraseAndEnter() {
-      const t = getStrings(state.lang);
-      try {
-        const raw = document.getElementById("taSignInPhrase").value;
-        const derived = await deriveWalletFromSignInInput(raw);
-        activateWalletProfile(derived);
-        closeModal();
-        renderDashboard();
-        renderMiniLogBox();
-        const msg = `${t.walletReady} ${derived.address}`;
-        setToast(msg, false);
-        pushPowLog(msg);
-      } catch (err) {
-        setToast(err.message, true);
-      }
-    }
-
-    function openHistoryModal() {
-      clearModalFeedback();
-      const t = getStrings(state.lang);
-      state.modalMode = "history";
-      setTextSafe("modalTitle", t.modalHistoryTitle);
-      setTextSafe("lblHistMinted", t.histMinted);
-      setTextSafe("valHistCapLabel", t.histCapLabel);
-      setTextSafe("lblHistHeight", t.histHeight);
-      setTextSafe("btnCloseHistory", t.closeBtn);
-
-      const mintedUnits = getTotalMintedUnits();
-      const height = Math.max(0, state.chain.length - 1);
-      const halvingCount = Math.floor(height / Number(HALVING_INTERVAL));
-      setTextSafe("valHistMinted", formatUnits(mintedUnits));
-      setTextSafe("valHistHeight", `#${height}`);
-      setTextSafe("valHistHalving", `Halving #${halvingCount} (/2100)`);
-
-      const blockRows = document.getElementById("historyBlockRows");
-      const recentBlocks = state.chain.slice(-6).reverse();
-      blockRows.innerHTML = recentBlocks.map((b) => {
-        const rew = formatUnits(BigInt(b.rewardUnits || "0"));
-        const bDiff = typeof b.difficulty === "number" ? b.difficulty : BASE_DIFFICULTY;
-        const bMiners = Number(b.activeMiners || 1);
-        const txNote = b.tx ? ` • Tx ${formatUnits(BigInt(b.tx.amountUnits || "0"))} BIT` : "";
-        return `
-          <div class="panel-dark rounded-lg px-2.5 py-1 flex items-center justify-between gap-2 mono text-[10px]">
-            <span class="text-sky-300 font-bold">#${escapeHtmlText(b.index)}</span>
-            <span class="text-slate-400 truncate">${escapeHtmlText(String(b.hash || "").slice(0, 14))}… (D${escapeHtmlText(bDiff)}•${escapeHtmlText(bMiners)}M)${escapeHtmlText(txNote)}</span>
-            <span class="text-emerald-300 font-bold shrink-0">+${escapeHtmlText(rew)}</span>
-          </div>
-        `;
-      }).join("");
-
-      renderHistoryLogAndCurve();
-      hideAllModalViews();
-      document.getElementById("modalViewHistory").classList.remove("hidden");
-      document.getElementById("modalBackdrop").classList.remove("hidden");
-    }
-
-    function renderHistoryLogAndCurve() {
-      const logBox = document.getElementById("historyPowLogRows");
-      if (logBox) {
-        logBox.innerHTML = state.powLogs.length
-          ? state.powLogs.slice(-30).map((l) => `<div>${escapeHtmlText(l)}</div>`).join("")
-          : `<div class="text-slate-500">No PoW events yet. Tap coin or Mine 1 Block.</div>`;
-        logBox.scrollTop = logBox.scrollHeight;
-      }
-
-      const peakEl = document.getElementById("txtPeakHashrate");
-      if (peakEl) {
-        peakEl.textContent = `Peak: ${Math.round(state.peakHashrate).toLocaleString()} H/s`;
-      }
-
-      const canvas = document.getElementById("canvasHashCurve");
-      if (!canvas) return;
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      const w = Math.max(120, Math.floor(rect.width || 320));
-      const h = Math.max(48, Math.floor(rect.height || 64));
-      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-      }
-      const ctx = canvas.getContext("2d");
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, w, h);
-
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
-      ctx.lineWidth = 1;
-      for (let g = 1; g <= 3; g++) {
-        const gy = (h / 4) * g;
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.lineTo(w, gy);
-        ctx.stroke();
-      }
-
-      const pts = state.hashrateCurve.length >= 2 ? state.hashrateCurve : [0, 0];
-      const maxVal = Math.max(10, ...pts);
-      const padX = 6;
-      const padY = 8;
-      const usableW = Math.max(10, w - padX * 2);
-      const usableH = Math.max(10, h - padY * 2);
-
-      const coords = pts.map((v, idx) => {
-        const x = padX + (idx / (pts.length - 1)) * usableW;
-        const ratio = Math.max(0, Math.min(1, Number(v || 0) / maxVal));
-        const y = padY + (1 - ratio) * usableH;
-        return { x, y };
-      });
-
-      ctx.beginPath();
-      ctx.moveTo(coords[0].x, h - padY);
-      coords.forEach((p) => ctx.lineTo(p.x, p.y));
-      ctx.lineTo(coords[coords.length - 1].x, h - padY);
-      ctx.closePath();
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, "rgba(245, 158, 11, 0.35)");
-      grad.addColorStop(1, "rgba(245, 158, 11, 0.0)");
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.beginPath();
-      coords.forEach((p, idx) => {
-        if (idx === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function openSendModal() {
-      clearModalFeedback();
-      const t = getStrings(state.lang);
-      state.modalMode = "send";
-      setTextSafe("modalTitle", t.modalSendTitle);
-      setTextSafe("lblSendRecipient", t.sendRecipientLbl);
-      setTextSafe("lblSendAmount", t.sendAmountLbl);
-      setTextSafe("lblSendFee", t.sendFeeLbl);
-      setTextSafe("lblAvailableToSend", t.availableLbl);
-      setTextSafe("btnSubmitSendTx", t.submitSendBtn);
-
-      const activeAddr = state.wallet && state.wallet.address ? state.wallet.address : null;
-      const balUnits = getBalanceUnits(activeAddr);
-      setTextSafe("valAvailableToSend", `${formatUnits(balUnits)} BIT`);
-      syncAutoGasAcrossWindows(true);
-
-      hideAllModalViews();
-      document.getElementById("modalViewSend").classList.remove("hidden");
-      document.getElementById("modalBackdrop").classList.remove("hidden");
+      document.getElementById("modalBackdrop").classList.add("hidden");
+      renderDashboard();
     }
 
     function openAboutCoinModal() {
+      stopBarcodeScanner();
       clearModalFeedback();
       const t = getStrings(state.lang);
       state.modalMode = "about";
@@ -4520,9 +4838,8 @@
       setTextSafe("valAboutHalving", t.aboutHalvingVal);
       setTextSafe("txtAboutHalvingSub", t.aboutHalvingSub);
       setTextSafe("lblAboutGasFee", t.aboutGasFee);
-      syncAutoGasAcrossWindows(true);
       setTextSafe("btnCloseAbout", t.aboutCloseBtn);
-
+      syncAutoGasAcrossWindows(true);
       hideAllModalViews();
       document.getElementById("modalViewAbout").classList.remove("hidden");
       document.getElementById("modalBackdrop").classList.remove("hidden");
@@ -4535,17 +4852,11 @@
       fb.className = `mono text-[10px] text-center min-h-[14px] truncate ${isErr ? "text-rose-400" : "text-emerald-300"}`;
     }
 
-    function openSettingsModal() {
-      clearModalFeedback();
-      setSettingsFeedback("", false);
+    function syncSettingsModalTexts() {
       const t = getStrings(state.lang);
-      state.modalMode = "settings";
       setTextSafe("modalTitle", t.modalSettingsTitle);
       setTextSafe("lblSetLanguage", t.setLanguageLbl);
-      setTextSafe("badgeCurrentLang", LANG_BADGES[state.lang] || "EN • ENGLISH");
-      const langSel = document.getElementById("selSetLanguage");
-      if (langSel) langSel.value = SUPPORTED_LANGS.includes(state.lang) ? state.lang : "en";
-
+      setTextSafe("badgeCurrentLang", LANG_BADGES[state.lang] || LANG_BADGES.en);
       setTextSafe("lblSetNodeUrl", t.setNodeUrlLbl);
       setTextSafe("btnSaveNodeUrl", t.setSaveBtn);
       setTextSafe("btnSyncNodeNow", t.setSyncNowBtn);
@@ -4560,278 +4871,572 @@
       setTextSafe("btnSetOpenWallet", t.setOpenWalletBtn);
       setTextSafe("btnSetVerifyChain", t.setVerifyChainBtn);
       setTextSafe("btnCloseSettings", t.doneBtn);
+      const pendingCount = Array.isArray(state.mempool) ? state.mempool.length : 0;
+      setTextSafe("btnSetClearMempool", `${t.setClearMempoolBtn} (${pendingCount})`);
 
-      const memCount = Array.isArray(state.mempool) ? state.mempool.length : 0;
-      setTextSafe("btnSetClearMempool", `${t.setClearMempoolBtn} (${memCount})`);
+      const langSel = document.getElementById("selSetLanguage");
+      if (langSel) langSel.value = state.lang;
 
-      const urlInp = document.getElementById("inpSetNodeUrl");
-      if (urlInp) urlInp.value = getActiveNodeUrl();
+      const nodeInp = document.getElementById("inpSetNodeUrl");
+      if (nodeInp) {
+        nodeInp.value = getActiveNodeUrl();
+        nodeInp.readOnly = true;
+      }
 
       const badge = document.getElementById("badgeNodeStatus");
       if (badge) {
-        badge.textContent = isOnlineAndNodeConnected() ? t.setNodeConnected : t.setNodeOffline;
-        badge.className = isOnlineAndNodeConnected()
-          ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
-          : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35";
+        const online = isOnlineAndNodeConnected();
+        badge.textContent = online ? `${t.setNodeConnected} (${PERMANENT_NODES.length}N)` : t.setNodeOffline;
+        badge.className = online
+          ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
+          : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/35";
       }
 
-      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true };
-      const engSel = document.getElementById("selSetEngineMode");
+      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false };
+      const modeSel = document.getElementById("selSetEngineMode");
       const batchSel = document.getElementById("selSetBatchSize");
       const cleanChk = document.getElementById("chkSetAutoCleanMempool");
-      if (engSel) engSel.value = prefs.engineMode || "auto";
+      if (modeSel) modeSel.value = prefs.engineMode || "auto";
       if (batchSel) {
         const bVal = String(prefs.batchSize || 600);
         if (!Array.from(batchSel.options).some((o) => o.value === bVal)) {
           const opt = document.createElement("option");
           opt.value = bVal;
-          opt.textContent = `${bVal} (Custom)`;
+          opt.textContent = bVal;
           batchSel.appendChild(opt);
         }
         batchSel.value = bVal;
       }
       if (cleanChk) cleanChk.checked = prefs.autoCleanMempool !== false;
+    }
 
+    function openSettingsModal() {
+      stopBarcodeScanner();
+      clearModalFeedback();
+      state.modalMode = "settings";
+      syncSettingsModalTexts();
+      setSettingsFeedback("", false);
       hideAllModalViews();
       document.getElementById("modalViewSettings").classList.remove("hidden");
       document.getElementById("modalBackdrop").classList.remove("hidden");
     }
 
+    function saveMiningPrefsFromSettings() {
+      const t = getStrings(state.lang);
+      const modeSel = document.getElementById("selSetEngineMode");
+      const batchSel = document.getElementById("selSetBatchSize");
+      const cleanChk = document.getElementById("chkSetAutoCleanMempool");
+      state.miningPrefs = {
+        engineMode: modeSel ? modeSel.value : "auto",
+        batchSize: batchSel ? Math.max(100, Math.min(5000, Number(batchSel.value) || 600)) : 600,
+        autoCleanMempool: cleanChk ? Boolean(cleanChk.checked) : true,
+        autoResumeMining: false
+      };
+      if (state.miningPrefs.autoCleanMempool) {
+        pruneMempoolAgainstChain();
+      }
+      saveToStorage();
+      setSettingsFeedback(t.setPrefsSaved, false);
+      renderDashboard();
+    }
+
     async function saveNodeUrlFromSettings() {
       const t = getStrings(state.lang);
-      const urlInp = document.getElementById("inpSetNodeUrl");
-      const rawUrl = urlInp ? urlInp.value.trim() : "";
-      if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
-        setSettingsFeedback("URL must start with http:// or https://", true);
-        return;
-      }
-      await setBitNodeUrl(rawUrl, false);
+      const activeUrl = getActiveNodeUrl();
+      const inp = document.getElementById("inpSetNodeUrl");
+      if (inp) inp.value = activeUrl;
+      await setBitNodeUrl(activeUrl, false);
+      syncSettingsModalTexts();
       setSettingsFeedback(t.setNodeSaved, false);
-      await syncWithRemoteNode(false);
-      openSettingsModal();
-      setSettingsFeedback(t.setNodeSaved, false);
+      renderDashboard();
     }
 
     async function triggerManualNodeSync() {
       const t = getStrings(state.lang);
       setSettingsFeedback("Syncing P2P peers...", false);
-      await syncWithRemoteNode(false);
-      if (state.modalMode === "settings") {
-        openSettingsModal();
+      const ok = await syncWithRemoteNode(true);
+      syncSettingsModalTexts();
+      if (ok) {
+        setSettingsFeedback(t.nodeSyncedManualStart, false);
+      } else {
+        setSettingsFeedback(t.miningBlockedOffline, true);
       }
-      setSettingsFeedback(t.nodeSyncedManualStart, false);
     }
 
-    async function saveMiningPrefsFromSettings() {
-      const t = getStrings(state.lang);
-      const engSel = document.getElementById("selSetEngineMode");
-      const batchSel = document.getElementById("selSetBatchSize");
-      const cleanChk = document.getElementById("chkSetAutoCleanMempool");
-      state.miningPrefs = {
-        engineMode: engSel ? engSel.value : "auto",
-        batchSize: batchSel ? Math.max(100, Math.min(5000, Number(batchSel.value) || 600)) : 600,
-        autoCleanMempool: cleanChk ? Boolean(cleanChk.checked) : true,
-        autoResumeMining: false
-      };
-      await saveToStorage();
-      setSettingsFeedback(t.setPrefsSaved, false);
-    }
-
-    async function clearPendingMempoolAction() {
+    function clearPendingMempoolAction() {
       const t = getStrings(state.lang);
       state.mempool = [];
-      await saveToStorage();
-      setTextSafe("btnSetClearMempool", `${t.setClearMempoolBtn} (0)`);
+      saveToStorage();
+      syncSettingsModalTexts();
       setSettingsFeedback(t.setMempoolCleared, false);
     }
 
     async function runManualLedgerAudit() {
       const t = getStrings(state.lang);
-      const check = await verifyChainIntegrityStrict(state.chain);
-      if (!check.valid) {
-        setSettingsFeedback(`Audit failed at #${check.badIndex} (${check.reason})`, true);
-        return;
+      const res = await verifyChainIntegrityStrict(state.chain);
+      if (res.valid) {
+        setSettingsFeedback(t.setAuditOk.replace("%d", state.chain.length), false);
+      } else {
+        setSettingsFeedback(`Audit failed at #${res.badIndex}: ${res.reason}`, true);
       }
-      setSettingsFeedback(t.setAuditOk.replace("%d", String(state.chain.length)), false);
     }
 
-    function closeModal() {
+    async function openWalletModal(initialView = "welcome") {
+      stopBarcodeScanner();
       clearModalFeedback();
-      state.modalMode = null;
-      document.getElementById("modalBackdrop").classList.add("hidden");
-      hideAllModalViews();
-      renderDashboard();
+      const t = getStrings(state.lang);
+      state.modalMode = "wallet";
+      setTextSafe("modalTitle", t.modalWalletTitle);
+      setTextSafe("btnCloseWalletDetails", t.doneBtn);
+      setTextSafe("btnSwitchWalletFromDetails", t.switchWalletBtn);
+      setTextSafe("txtWalletDetailsHint", t.walletDetailsHint);
+      setTextSafe("lblDetailPhrase", t.detailPhraseLbl);
+      setTextSafe("lblDetailPrivKey", t.detailPrivKeyLbl);
+      setTextSafe("lblDetailAddress", t.detailAddressLbl);
+      setTextSafe("btnCopyDetailPhrase", t.copy);
+      setTextSafe("btnCopyDetailPrivKey", t.copy);
+      setTextSafe("btnCopyDetailAddress", t.copy);
+      setTextSafe("btnSmallCopyPhrase", t.copy);
+      setTextSafe("txtModalWelcomeDesc", t.welcomeDesc);
+      setTextSafe("btnOpenCreateView", t.createBtn);
+      setTextSafe("btnOpenSignInView", t.signInBtn);
+      setTextSafe("btnContinueDashModal", t.continueBtn);
+      setTextSafe("btnBackCreateToWelcome", t.backBtn);
+      setTextSafe("btnBackSignInToWelcome", t.backBtn);
+      setTextSafe("btnRegen12Words", t.new12Btn);
+      setTextSafe("btnFillSample12", t.sample12Btn);
+      setTextSafe("lblGeneratedPhrase", t.genPhraseLbl);
+      setTextSafe("txtSavePhraseHint", t.savePhraseHint);
+      setTextSafe("btnVerifyCreatedWallet", t.verifyCreateBtn);
+      setTextSafe("lblPaste12Words", t.paste12Lbl);
+      setTextSafe("btnExportBackupJson", t.exportJsonBtn);
+      setTextSafe("btnImportBackupJson", t.importJsonBtn);
+      setTextSafe("btnVerifySignInPhrase", t.verifySignInBtn);
+      setTextSafe("lblAuthSecurityBadge", t.authSecurityBadge);
+      setTextSafe("lblAuthPin", t.authPinLbl);
+      setTextSafe("lblAuthPinConfirm", t.authPinConfirmLbl);
+      setTextSafe("txtFingerprintBtn", t.authFingerprintBtn);
+      setTextSafe("btnSubmitAuthGate", t.authSubmitBtn);
+      setTextSafe("btnCancelAuthGate", t.continueBtn);
+      const signInTa = document.getElementById("taSignInPhrase");
+      if (signInTa) signInTa.placeholder = t.paste12Ph;
+
+      if (initialView === "auth") {
+        state.modalMode = "auth";
+        setTextSafe("modalTitle", t.modalAuthTitle);
+        switchWalletModalView("auth");
+      } else if (initialView === "details" && state.wallet && state.wallet.address) {
+        switchWalletModalView("details");
+      } else if (initialView === "create" || initialView === "signin") {
+        if (!authSessionState.unlocked) {
+          openSecurityGateBeforeWallet(initialView, false);
+        } else {
+          switchWalletModalView(initialView);
+        }
+      } else {
+        switchWalletModalView("welcome");
+      }
+      document.getElementById("modalBackdrop").classList.remove("hidden");
     }
 
-    async function setLanguage(langCode) {
-      if (!SUPPORTED_LANGS.includes(langCode)) return;
-      state.lang = langCode;
-      await saveToStorage();
-      renderDashboard();
-      if (state.modalMode === "settings") {
-        openSettingsModal();
-      } else if (state.modalMode === "wallet") {
-        const activeView = !document.getElementById("modalViewCreate").classList.contains("hidden")
-          ? "create"
-          : !document.getElementById("modalViewSignIn").classList.contains("hidden")
-            ? "signin"
-            : !document.getElementById("modalViewWalletDetails").classList.contains("hidden")
-              ? "details"
-              : "welcome";
-        openWalletModal(activeView);
-      } else if (state.modalMode === "history") {
-        openHistoryModal();
-      } else if (state.modalMode === "send") {
-        openSendModal();
-      } else if (state.modalMode === "about") {
-        openAboutCoinModal();
-      } else if (state.modalMode === "auth") {
-        switchWalletModalView("auth");
+    function switchWalletModalView(viewName) {
+      const t = getStrings(state.lang);
+      clearModalFeedback();
+      hideAllModalViews();
+
+      if (viewName === "auth") {
+        state.modalMode = "auth";
+        setTextSafe("modalTitle", t.modalAuthTitle);
+        setAuthFeedback("", false);
+        syncAuthModeUi();
+        document.getElementById("modalViewAuth").classList.remove("hidden");
+      } else if (viewName === "details" && state.wallet && state.wallet.address) {
+        state.modalMode = "wallet";
+        setTextSafe("modalTitle", t.walletDetailsTitle);
+        const entry = ensureWalletVaultEntry(state.wallet);
+        const phraseVal = (state.wallet.phrase || (entry && entry.phrase) || "").trim();
+        const privVal = (state.wallet.privKeyHex || (entry && entry.privKeyHex) || "").trim();
+        const addrVal = String(state.wallet.address || "").trim();
+        const phraseInp = document.getElementById("inpDetailPhrase");
+        const privInp = document.getElementById("inpDetailPrivKey");
+        const addrInp = document.getElementById("inpDetailAddress");
+        if (phraseInp) phraseInp.value = phraseVal || t.noPhraseImported;
+        if (privInp) privInp.value = privVal || "(Not available)";
+        if (addrInp) addrInp.value = addrVal;
+        document.getElementById("modalViewWalletDetails").classList.remove("hidden");
+      } else if (viewName === "create") {
+        state.modalMode = "wallet";
+        setTextSafe("modalTitle", t.modalWalletTitle);
+        if (!state.pendingPhrase) {
+          state.pendingPhrase = generateRandom12Phrase();
+        }
+        document.getElementById("txtGeneratedPhrase").textContent = state.pendingPhrase;
+        document.getElementById("modalViewCreate").classList.remove("hidden");
+      } else if (viewName === "signin") {
+        state.modalMode = "wallet";
+        setTextSafe("modalTitle", t.modalWalletTitle);
+        document.getElementById("modalViewSignIn").classList.remove("hidden");
+      } else {
+        state.modalMode = "wallet";
+        setTextSafe("modalTitle", t.modalWalletTitle);
+        document.getElementById("modalViewWelcome").classList.remove("hidden");
       }
+    }
+
+    function regeneratePendingPhrase() {
+      state.pendingPhrase = generateRandom12Phrase();
+      document.getElementById("txtGeneratedPhrase").textContent = state.pendingPhrase;
+      clearModalFeedback();
+    }
+
+    function fillSample12Words() {
+      const sample = "amber anchor atlas aurora beacon binary breeze bronze canyon cipher cobalt comet";
+      const ta = document.getElementById("taSignInPhrase");
+      if (ta) {
+        ta.value = sample;
+        ta.focus();
+      }
+      clearModalFeedback();
+    }
+
+    async function verifyCreatedPhraseAndEnter() {
+      const t = getStrings(state.lang);
+      try {
+        const phrase = state.pendingPhrase || generateRandom12Phrase();
+        const derived = await deriveWalletFrom12Phrase(phrase);
+        activateWalletProfile(derived);
+        state.pendingPhrase = "";
+        closeModal();
+        setToast(`${t.walletReady} ${derived.address.slice(0, 14)}...`, false);
+        pushPowLog(`12-word wallet created: ${derived.address}`);
+        renderDashboard();
+      } catch (err) {
+        setToast(err.message, true);
+      }
+    }
+
+    async function verifySignInPhraseAndEnter() {
+      const t = getStrings(state.lang);
+      try {
+        const raw = document.getElementById("taSignInPhrase").value;
+        const derived = await deriveWalletFromSignInInput(raw);
+        activateWalletProfile(derived);
+        document.getElementById("taSignInPhrase").value = "";
+        closeModal();
+        setToast(`${t.walletReady} ${derived.address.slice(0, 14)}...`, false);
+        pushPowLog(`Wallet signed in (${derived.authType}): ${derived.address}`);
+        renderDashboard();
+      } catch (err) {
+        setToast(err.message, true);
+      }
+    }
+
+    function renderHashrateCurveCanvas() {
+      const canvas = document.getElementById("canvasHashCurve");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width = canvas.clientWidth || 340;
+      const h = canvas.height = canvas.clientHeight || 64;
+      ctx.clearRect(0, 0, w, h);
+
+      const samples = state.hashrateCurve.length ? state.hashrateCurve : [0];
+      const maxVal = Math.max(1, ...samples, state.peakHashrate);
+      setTextSafe("txtPeakHashrate", `Peak: ${Math.round(maxVal).toLocaleString()} H/s`);
+
+      ctx.strokeStyle = "rgba(148,163,184,0.14)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        const y = (h / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "rgba(251, 191, 36, 0.35)");
+      grad.addColorStop(1, "rgba(251, 191, 36, 0.0)");
+
+      ctx.beginPath();
+      samples.forEach((v, idx) => {
+        const x = samples.length === 1 ? w / 2 : (idx / (samples.length - 1)) * w;
+        const y = h - 4 - ((Math.max(0, v) / maxVal) * (h - 10));
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    function renderHistoryLogAndCurve() {
+      renderHashrateCurveCanvas();
+      const logBox = document.getElementById("historyPowLogRows");
+      if (logBox) {
+        logBox.innerHTML = state.powLogs.length
+          ? state.powLogs.slice().reverse().map((l) => `<div>${escapeHtmlText(l)}</div>`).join("")
+          : `<div class="text-slate-500">No PoW log entries yet.</div>`;
+      }
+    }
+
+    function openHistoryModal() {
+      stopBarcodeScanner();
+      clearModalFeedback();
+      const t = getStrings(state.lang);
+      state.modalMode = "history";
+      setTextSafe("modalTitle", t.modalHistoryTitle);
+      setTextSafe("lblHistMinted", t.histMinted);
+      setTextSafe("valHistCapLabel", t.histCapLabel);
+      setTextSafe("lblHistHeight", t.histHeight);
+      setTextSafe("btnCloseHistory", t.closeBtn);
+
+      const mintedUnits = getTotalMintedUnits();
+      const height = Math.max(0, state.chain.length - 1);
+      const halvingNum = Math.floor(height / Number(HALVING_INTERVAL));
+      const diffNow = getDynamicDifficulty(height + 1);
+      setTextSafe("valHistMinted", formatUnits(mintedUnits));
+      setTextSafe("valHistHeight", `#${height}`);
+      setTextSafe("valHistHalving", `Halving #${halvingNum} • Diff ${diffNow}`);
+
+      const rows = document.getElementById("historyBlockRows");
+      const recent = state.chain.slice(-6).reverse();
+      rows.innerHTML = recent.map((b) => {
+        const rew = formatUnits(BigInt(b.rewardUnits || "0"));
+        const txNote = b.tx ? ` • Tx ${formatUnits(BigInt(b.tx.amountUnits || "0"))} BIT` : "";
+        return `
+          <div class="panel-dark rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 mono text-[10px]">
+            <div class="truncate">
+              <span class="text-amber-300 font-bold">#${escapeHtmlText(b.index)}</span>
+              <span class="text-slate-400"> ${escapeHtmlText(String(b.hash || "").slice(0, 12))}...</span>
+              <span class="text-sky-300">${escapeHtmlText(txNote)}</span>
+            </div>
+            <span class="text-emerald-300 font-bold shrink-0">+${escapeHtmlText(rew)}</span>
+          </div>
+        `;
+      }).join("");
+
+      renderHistoryLogAndCurve();
+      hideAllModalViews();
+      document.getElementById("modalViewHistory").classList.remove("hidden");
+      document.getElementById("modalBackdrop").classList.remove("hidden");
+    }
+
+    async function openSendModal() {
+      stopBarcodeScanner();
+      clearModalFeedback();
+      if (!(await ensureWalletOrPrompt())) return;
+      const t = getStrings(state.lang);
+      state.modalMode = "send";
+      setTextSafe("modalTitle", t.modalSendTitle);
+      setTextSafe("lblSendRecipient", t.sendRecipientLbl);
+      setTextSafe("lblSendAmount", t.sendAmountLbl);
+      setTextSafe("lblSendFee", t.sendFeeLbl);
+      setTextSafe("lblAvailableToSend", t.availableLbl);
+      setTextSafe("btnSubmitSendTx", t.submitSendBtn);
+
+      const bal = getBalanceUnits(state.wallet.address);
+      setTextSafe("valAvailableToSend", `${formatUnits(bal)} BIT`);
+      document.getElementById("inpSendTo").value = "";
+      document.getElementById("inpSendAmount").value = "";
+      const feeInp = document.getElementById("inpSendFeeUnits");
+      feeInp.readOnly = true;
+      feeInp.dataset.userEdited = "";
+      syncAutoGasAcrossWindows(true);
+
+      hideAllModalViews();
+      document.getElementById("modalViewSend").classList.remove("hidden");
+      document.getElementById("modalBackdrop").classList.remove("hidden");
     }
 
     async function executeSendTransaction() {
       const t = getStrings(state.lang);
       if (!(await ensureOnlineNodeBeforeMining())) {
         setToast(t.miningBlockedOffline, true);
-        renderDashboard();
         return;
       }
       if (!(await ensureWalletOrPrompt())) return;
-
       const toAddr = document.getElementById("inpSendTo").value.trim().toLowerCase();
-      const amtStr = document.getElementById("inpSendAmount").value.trim();
+      const amountUnits = parseBitInputToUnits(document.getElementById("inpSendAmount").value);
+      const feeUnits = syncAutoGasAcrossWindows(true);
+      const feeInputEl = document.getElementById("inpSendFeeUnits");
+      if (feeInputEl) {
+        feeInputEl.readOnly = true;
+        feeInputEl.dataset.userEdited = "";
+        feeInputEl.value = `${formatUnits(feeUnits)} BIT`;
+      }
 
-      if (!(await validateBitAddress(toAddr))) {
+      if (!(await validateBitAddress(toAddr)) || toAddr === state.wallet.address.toLowerCase()) {
         setToast(t.errRecipient, true);
         return;
       }
-      if (toAddr === String(state.wallet.address || "").trim().toLowerCase()) {
-        setToast(t.errRecipient, true);
-        return;
-      }
-
-      const amountUnits = parseBitInputToUnits(amtStr);
       if (amountUnits === null || amountUnits < 1n) {
         setToast(t.errAmount, true);
         return;
       }
-
-      const feeUnits = syncAutoGasAcrossWindows(true);
-      if (feeUnits < MIN_FEE_UNITS || feeUnits > MAX_FEE_UNITS) {
+      if (feeUnits === null || feeUnits < MIN_FEE_UNITS || feeUnits > MAX_FEE_UNITS) {
         setToast(t.errFee, true);
         return;
       }
 
-      const senderBal = getBalanceUnits(state.wallet.address);
-      if (senderBal < amountUnits + feeUnits) {
+      const bal = getBalanceUnits(state.wallet.address);
+      const totalNeed = amountUnits + feeUnits;
+      if (bal < totalNeed) {
         setToast(t.errBalance, true);
         return;
       }
 
       const nonceBytes = new Uint8Array(8);
       crypto.getRandomValues(nonceBytes);
-      const txNonce = toHex(nonceBytes);
-      const txTimestamp = Math.floor(Date.now() / 1000);
-
       const unsignedTx = {
+        txId: "tx_" + Date.now().toString(36) + "_" + toHex(nonceBytes).slice(0, 8),
+        txNonce: toHex(nonceBytes),
         from: state.wallet.address,
         to: toAddr,
         amountUnits: amountUnits.toString(),
         feeUnits: feeUnits.toString(),
-        txNonce,
-        timestamp: txTimestamp
+        timestamp: Math.floor(Date.now() / 1000)
       };
 
-      let signedMeta;
-      try {
-        signedMeta = await signTransactionPayload(unsignedTx, state.wallet.privKeyHex);
-      } catch (sigErr) {
-        setToast(sigErr.message || "Signing failed", true);
-        return;
-      }
-
-      const txId = await dsha256Hex(canonicalTxMessage(unsignedTx) + "|" + signedMeta.signatureHex);
-      const txObj = Object.assign({}, unsignedTx, {
-        txId,
-        signatureHex: signedMeta.signatureHex,
-        senderPubKeyHex: signedMeta.pubKeyHex
+      const sigBundle = await signTransactionPayload(unsignedTx, state.wallet.privKeyHex);
+      const signedTx = Object.assign({}, unsignedTx, {
+        signatureHex: sigBundle.signatureHex,
+        senderPubKeyHex: sigBundle.pubKeyHex
       });
 
       const wasAutoMining = state.isAutoMining;
       stopContinuousMining(false, false);
 
       try {
-        await enqueueVerifiedTransaction(txObj);
-        const minedBlock = await mineConsensusBlockWithWorker(txObj, false);
+        await enqueueVerifiedTransaction(signedTx);
+        const blk = await mineConsensusBlockWithWorker(signedTx, false);
         closeModal();
+        setToast(
+          t.txConfirmed.replace("%d", blk.index).replace("%s", formatUnits(feeUnits)),
+          false
+        );
         renderDashboard();
-        const feeFormatted = formatUnits(feeUnits);
-        setToast(t.txConfirmed.replace("%d", String(minedBlock.index)).replace("%s", feeFormatted), false);
-        pushPowLog(`Tx ${txId.slice(0, 10)}... confirmed in Block #${minedBlock.index} (ECDSA verified, fee ${feeFormatted} BIT)`);
-        if (wasAutoMining && isOnlineAndNodeConnected()) {
-          state.userStoppedMining = false;
-          state.abortFlag = false;
+        if (wasAutoMining && !state.userStoppedMining) {
           state.isAutoMining = true;
-          runAutoMineLoop();
+          state.abortFlag = false;
+          runContinuousMiningLoop();
         }
       } catch (err) {
-        if (err && err.message !== "MINING_STOPPED") {
-          setToast(err.message, true);
-        }
-        if (wasAutoMining && isOnlineAndNodeConnected()) {
-          state.userStoppedMining = false;
-          state.abortFlag = false;
-          state.isAutoMining = true;
-          runAutoMineLoop();
-        }
-      } finally {
-        state.isBusyMining = false;
-        syncActiveWalletTelemetry(true);
-        emitMinerHeartbeat();
+        state.mempool = state.mempool.filter((m) => m.txId !== signedTx.txId);
+        setToast(err.message || "Transaction failed", true);
         renderDashboard();
       }
     }
 
-    function startBackgroundTickers() {
+    function setLanguage(langCode) {
+      state.lang = SUPPORTED_LANGS.includes(langCode) ? langCode : "en";
+      saveToStorage();
+      renderDashboard();
+      if (state.modalMode === "settings") {
+        syncSettingsModalTexts();
+        setSettingsFeedback(`${LANG_BADGES[state.lang] || state.lang.toUpperCase()} active`, false);
+      }
+    }
+
+    function copyTextValue(text, btnId, inputId) {
+      if (!text) return;
+      const now = Date.now();
+      if (text === lastCopiedValue && now - lastCopiedStamp < 400) return;
+      lastCopiedValue = text;
+      lastCopiedStamp = now;
+
+      const t = getStrings(state.lang);
+      const flashBtn = () => {
+        const btn = btnId ? document.getElementById(btnId) : null;
+        if (!btn) return;
+        const orig = btn.textContent;
+        btn.textContent = t.copied;
+        setTimeout(() => { btn.textContent = orig || t.copy; }, 1200);
+      };
+
+      const fallbackCopy = () => {
+        try {
+          if (inputId) {
+            const inp = document.getElementById(inputId);
+            if (inp) {
+              inp.focus();
+              inp.select();
+              inp.setSelectionRange(0, inp.value.length);
+            }
+          }
+          const helper = document.createElement("textarea");
+          helper.value = text;
+          helper.setAttribute("readonly", "");
+          helper.style.position = "fixed";
+          helper.style.opacity = "0";
+          document.body.appendChild(helper);
+          helper.select();
+          document.execCommand("copy");
+          document.body.removeChild(helper);
+        } catch (_) {}
+        flashBtn();
+        setToast(`${t.copied}: ${text.slice(0, 18)}...`, false);
+      };
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          flashBtn();
+          setToast(`${t.copied}: ${text.slice(0, 18)}...`, false);
+        }).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    function startBackgroundTimers() {
       if (uptimeTicker) clearInterval(uptimeTicker);
       if (nodeSyncTicker) clearInterval(nodeSyncTicker);
 
       uptimeTicker = setInterval(() => {
-        if (state.isBusyMining || state.isAutoMining) {
+        const activeMining = state.isAutoMining || state.isBusyMining;
+        if (activeMining && isOnlineAndNodeConnected()) {
           state.uptimeSeconds += 1;
           syncActiveWalletTelemetry(false);
-          emitMinerHeartbeat();
-          renderDashboard();
+          if (state.uptimeSeconds % 5 === 0) {
+            emitMinerHeartbeat();
+          }
+          if (state.uptimeSeconds % 10 === 0) {
+            saveToStorage();
+          }
         }
+        renderDashboard();
       }, 1000);
 
-      nodeSyncTicker = setInterval(async () => {
-        if (typeof navigator !== "undefined" && navigator.onLine === false) {
-          remoteNodeStats.connected = false;
-          if (state.isAutoMining || state.isBusyMining) {
-            stopContinuousMining(false, false);
-            setToast(getStrings(state.lang).miningBlockedOffline, true);
-          }
-          renderDashboard();
-          return;
+      nodeSyncTicker = setInterval(() => {
+        if (!globalMeshConnected && isOnlineAndNodeConnected()) {
+          connectGlobalMesh();
         }
-        remoteNodeStats.connected = true;
-        emitMinerHeartbeat();
-        if (!state.isBusyMining && !state.isAutoMining) {
-          await syncWithRemoteNode(false).catch(() => {});
-        }
-      }, 3000);
+        syncWithRemoteNode(false);
+      }, 12000);
     }
 
-    window.addEventListener("online", async () => {
+    if (syncChannel) {
+      syncChannel.onmessage = (ev) => {
+        const msg = ev && ev.data;
+        processIncomingMeshPacket(msg, false).catch(() => {});
+      };
+    }
+
+    window.addEventListener("online", () => {
       remoteNodeStats.connected = true;
-      await syncWithRemoteNode(false).catch(() => {});
+      connectGlobalMesh();
+      syncWithRemoteNode(false);
       renderDashboard();
     });
 
     window.addEventListener("offline", () => {
       remoteNodeStats.connected = false;
+      updateMeshBadge();
       if (state.isAutoMining || state.isBusyMining) {
         stopContinuousMining(false, false);
         setToast(getStrings(state.lang).miningBlockedOffline, true);
@@ -4839,39 +5444,32 @@
       renderDashboard();
     });
 
-    window.addEventListener("storage", async (ev) => {
-      if (
-        ev.key === STORAGE_KEY ||
-        ev.key === ENC_STORAGE_KEY ||
-        ev.key === KNOWN_NODE_CANDIDATES_KEY ||
-        ev.key === "bit_node_url"
-      ) {
-        if (ev.key === "bit_node_url") {
-          state.nodeUrl = String(ev.newValue || "").trim().replace(/\/+$/, "");
-        }
-        if (!state.isBusyMining && !state.isAutoMining) {
-          await loadFromStorage();
-          renderDashboard();
-          renderMiniLogBox();
-        }
-      }
-    });
-
-    if (syncChannel) {
-      syncChannel.onmessage = async (ev) => {
+    window.addEventListener("beforeunload", () => {
+      stopBarcodeScanner();
+      state.isAutoMining = false;
+      state.isBusyMining = false;
+      state.hashrate = 0;
+      syncActiveWalletTelemetry(false);
+      if (activeWorker) {
         try {
-          await processIncomingMeshPacket(ev.data);
+          activeWorker.postMessage({ type: "stop" });
+          activeWorker.terminate();
         } catch (_) {}
-      };
-    }
+      }
+      if (globalMeshWs) {
+        try { globalMeshWs.close(); } catch (_) {}
+      }
+      saveStorageHardened();
+    });
 
     (async function initApp() {
       await loadFromStorage();
       applyMobilePlatformOptimization();
       renderDashboard();
       renderMiniLogBox();
-      startBackgroundTickers();
+      connectGlobalMesh();
       emitMinerHeartbeat();
+      startBackgroundTimers();
       syncWithRemoteNode(false).catch(() => {});
     })();
   </script>
