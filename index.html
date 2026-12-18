@@ -319,7 +319,7 @@
     </section>
 
     <!-- OVERLAY MODAL SYSTEM -->
-    <div id="modalBackdrop" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md p-3 sm:p-4 flex flex-col justify-between max-w-[430px] mx-auto max-h-[820px] rounded-[28px]">
+    <div id="modalBackdrop" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md p-3 sm:p-4 flex flex-col justify-between w-full max-w-[430px] h-full max-h-[820px] mx-auto my-auto rounded-[28px]">
       <div class="flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
           <svg class="w-[46px] h-[46px] shrink-0" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -2421,7 +2421,7 @@
       onboardingPending: false,
       miningPrefs: {
         engineMode: "auto",
-        batchSize: 600,
+        batchSize: 200,
         autoCleanMempool: true,
         autoResumeMining: false
       }
@@ -3873,6 +3873,8 @@
               }
               const dt = Math.max(0.05, (performance.now() - t0) / 1000);
               self.postMessage({ type: 'tick', nonce, hashrate: totalHashes / dt, dt });
+              const waitUntil = performance.now() + 18;
+              while (performance.now() < waitUntil) {}
             }
           }
         };
@@ -4036,7 +4038,7 @@
         hashrateCurve: Array.isArray(state.hashrateCurve) ? state.hashrateCurve.slice(-20) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         powLogs: Array.isArray(state.powLogs) ? state.powLogs.slice(-40) : [],
         uptimeSeconds: Number(state.uptimeSeconds) || 0,
-        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false })
+        miningPrefs: Object.assign({}, state.miningPrefs || { engineMode: "auto", batchSize: 200, autoCleanMempool: true, autoResumeMining: false })
       });
     }
 
@@ -4178,7 +4180,7 @@
               autoCleanMempool: parsed.miningPrefs.autoCleanMempool !== false,
               autoResumeMining: false
             }
-          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false }
+          : { engineMode: "auto", batchSize: 200, autoCleanMempool: true, autoResumeMining: false }
       };
     }
 
@@ -4782,7 +4784,7 @@
         const rewardFormatted = formatUnits(BigInt(blk.rewardUnits || "0"));
         setToast(t.blockFound.replace("%d", blk.index).replace("%s", rewardFormatted), false);
       } catch (err) {
-        if (err && err.message !== "MINING_STOPPED") {
+        if (err && err.message !== "MINING_STOPPED" && !state.abortFlag) {
           setToast(err.message || "Block mining failed", true);
         }
       } finally {
@@ -4892,7 +4894,7 @@
           : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/35";
       }
 
-      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true, autoResumeMining: false };
+      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 200, autoCleanMempool: true, autoResumeMining: false };
       const modeSel = document.getElementById("selSetEngineMode");
       const batchSel = document.getElementById("selSetBatchSize");
       const cleanChk = document.getElementById("chkSetAutoCleanMempool");
@@ -5285,7 +5287,12 @@
       }
 
       const bal = getBalanceUnits(state.wallet.address);
-      const totalNeed = amountUnits + feeUnits;
+      if (amountUnits <= feeUnits) {
+        setToast(t.errAmount, true);
+        return;
+      }
+      const netRecipientUnits = amountUnits - feeUnits;
+      const totalNeed = amountUnits;
       if (bal < totalNeed) {
         setToast(t.errBalance, true);
         return;
@@ -5298,8 +5305,9 @@
         txNonce: toHex(nonceBytes),
         from: state.wallet.address,
         to: toAddr,
-        amountUnits: amountUnits.toString(),
+        amountUnits: netRecipientUnits.toString(),
         feeUnits: feeUnits.toString(),
+        grossAmountUnits: amountUnits.toString(),
         timestamp: Math.floor(Date.now() / 1000)
       };
 
@@ -5315,12 +5323,15 @@
       try {
         await enqueueVerifiedTransaction(signedTx);
         const blk = await mineConsensusBlockWithWorker(signedTx, false);
+        pruneMempoolAgainstChain();
+        await saveToStorage();
         closeModal();
+        renderDashboard();
+        renderMiniLogBox();
         setToast(
           t.txConfirmed.replace("%d", blk.index).replace("%s", formatUnits(feeUnits)),
           false
         );
-        renderDashboard();
         if (wasAutoMining && !state.userStoppedMining) {
           state.isAutoMining = true;
           state.abortFlag = false;
@@ -5417,7 +5428,7 @@
           connectGlobalMesh();
         }
         syncWithRemoteNode(false);
-      }, 12000);
+      }, 2500);
     }
 
     if (syncChannel) {
