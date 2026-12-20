@@ -149,6 +149,26 @@
         pointer-events: none;
       }
     }
+
+    /* STARTUP SYNC OVERLAY */
+    #startupSyncOverlay {
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #startupSyncOverlay.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @keyframes startupBarShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .startup-progress-fill {
+      background: linear-gradient(90deg, #7c3aed 0%, #a855f7 35%, #fbbf24 65%, #7c3aed 100%);
+      background-size: 200% 100%;
+      animation: startupBarShimmer 2.2s linear infinite;
+      transition: width 0.35s ease;
+    }
   </style>
 </head>
 <body class="flex items-center justify-center p-2 sm:p-4">
@@ -317,6 +337,64 @@
         </button>
       </div>
     </section>
+
+    <!-- STARTUP SYNC LOADING OVERLAY -->
+    <div id="startupSyncOverlay" class="absolute inset-0 z-50 rounded-[28px] bg-slate-950/96 backdrop-blur-md flex flex-col items-center justify-center px-6 py-6 text-center">
+      <div class="w-[88px] h-[88px] mb-3 relative flex items-center justify-center">
+        <div class="coin-halo absolute inset-0 rounded-full animate-pulse"></div>
+        <svg class="w-full h-full relative" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="syncPurpleCoin" cx="38%" cy="30%" r="72%">
+              <stop offset="0%" stop-color="#9b51ff" />
+              <stop offset="55%" stop-color="#6d1ce8" />
+              <stop offset="100%" stop-color="#370682" />
+            </radialGradient>
+            <filter id="syncCoinShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="3.8" stdDeviation="3" flood-color="#14032b" flood-opacity="0.6" />
+            </filter>
+          </defs>
+          <circle cx="120" cy="120" r="116" fill="url(#syncPurpleCoin)" />
+          <g transform="translate(120, 120) rotate(13) translate(-120, -120)" fill="#ffffff" filter="url(#syncCoinShadow)">
+            <rect x="130" y="61" width="13" height="24" rx="2.5" />
+            <path fill-rule="evenodd" clip-rule="evenodd"
+              d="M 76 62 H 112 V 93 C 119.5 86 129.5 82.5 142 82.5 C 167.5 82.5 185 100.5 185 127 C 185 153.5 167.5 171.5 142 171.5 H 76 V 158.5 H 83.5 C 87.5 158.5 90 156 90 152 V 81.5 C 90 77.5 87.5 75 83.5 75 H 76 V 62 Z
+                 M 137.5 103.5 C 122.5 103.5 112 113.2 112 127 C 112 140.8 122.5 150.5 137.5 150.5 C 152.5 150.5 162.5 140.8 162.5 127 C 162.5 113.2 152.5 103.5 137.5 103.5 Z" />
+            <rect x="108" y="169" width="13" height="24" rx="2.5" />
+            <rect x="130" y="169" width="13" height="24" rx="2.5" />
+          </g>
+        </svg>
+      </div>
+
+      <h2 id="txtStartupTitle" class="text-sm font-extrabold text-white tracking-tight">Menyiapkan Node Bit (BIT)...</h2>
+      <p id="txtStartupStatus" class="mono text-[10px] text-amber-300 mt-1 min-h-[16px]">Memuat penyimpanan & dompet...</p>
+
+      <div class="w-full max-w-[280px] h-2 rounded-full bg-slate-800/90 border border-slate-700/70 overflow-hidden mt-3">
+        <div id="barStartupProgress" class="startup-progress-fill h-full rounded-full" style="width: 12%;"></div>
+      </div>
+
+      <div class="w-full max-w-[290px] panel-dark rounded-2xl p-3 mt-4 space-y-1.5 text-left mono text-[10px]">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">Penyimpanan & Dompet</span>
+          <span id="chkStartupWallet" class="text-amber-300 font-bold">Loading...</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">Koneksi Node</span>
+          <span id="chkStartupNode" class="text-slate-500 font-bold">Menunggu</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">Tinggi Blok & Ledger</span>
+          <span id="chkStartupHeight" class="text-slate-500 font-bold">Menunggu</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">P2P Mesh & Kesulitan</span>
+          <span id="chkStartupMesh" class="text-slate-500 font-bold">Menunggu</span>
+        </div>
+      </div>
+
+      <button id="btnStartupRetry" type="button" onclick="runStartupSyncSequence()" class="hidden amber-cta mt-4 px-5 py-2 rounded-xl text-xs font-extrabold">
+        Coba Hubungkan Ulang
+      </button>
+    </div>
 
     <!-- OVERLAY MODAL SYSTEM -->
     <div id="modalBackdrop" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md p-3 sm:p-4 flex flex-col justify-between w-full max-w-[430px] h-full max-h-[820px] mx-auto my-auto rounded-[28px]">
@@ -4710,6 +4788,10 @@
 
     async function handleCoinTap() {
       const t = getStrings(state.lang);
+      if (!startupSyncState.ready) {
+        setToast("Menyiapkan node & tinggi blok... Tunggu hingga terhubung.", true);
+        return;
+      }
       if (state.isAutoMining || state.isBusyMining) {
         stopContinuousMining(true, true);
         return;
@@ -4758,6 +4840,10 @@
 
     async function mineSingleBlockAction() {
       const t = getStrings(state.lang);
+      if (!startupSyncState.ready) {
+        setToast("Menyiapkan node & tinggi blok... Tunggu hingga terhubung.", true);
+        return;
+      }
       if (state.isAutoMining || state.isBusyMining) {
         stopContinuousMining(true, true);
         return;
@@ -5465,15 +5551,123 @@
       saveStorageHardened();
     });
 
+    const startupSyncState = {
+      ready: false,
+      running: false
+    };
+
+    function setStartupCheck(id, text, tone = "pending") {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      if (tone === "ok") {
+        el.className = "text-emerald-300 font-bold";
+      } else if (tone === "warn") {
+        el.className = "text-amber-300 font-bold";
+      } else if (tone === "err") {
+        el.className = "text-rose-400 font-bold";
+      } else {
+        el.className = "text-slate-500 font-bold";
+      }
+    }
+
+    function updateStartupUi(progressPct, statusMsg, titleMsg = null) {
+      const bar = document.getElementById("barStartupProgress");
+      if (bar) bar.style.width = `${Math.max(5, Math.min(100, progressPct))}%`;
+      if (statusMsg !== null) setTextSafe("txtStartupStatus", statusMsg);
+      if (titleMsg !== null) setTextSafe("txtStartupTitle", titleMsg);
+    }
+
+    function setMiningControlsLockedByStartup(locked) {
+      const coinBtn = document.getElementById("btnBigCoin");
+      const coinPillBtn = document.getElementById("btnCoinPillCaption");
+      const mineOneBtn = document.getElementById("btnMineOneBlock");
+      const sendBtn = document.getElementById("btnNavSend");
+      if (locked) {
+        if (coinBtn) coinBtn.disabled = true;
+        if (coinPillBtn) coinPillBtn.disabled = true;
+        if (mineOneBtn) mineOneBtn.disabled = true;
+        if (sendBtn) sendBtn.disabled = true;
+      } else {
+        renderDashboard();
+      }
+    }
+
+    async function runStartupSyncSequence() {
+      if (startupSyncState.running) return;
+      startupSyncState.running = true;
+      startupSyncState.ready = false;
+      const overlay = document.getElementById("startupSyncOverlay");
+      const retryBtn = document.getElementById("btnStartupRetry");
+      if (overlay) overlay.classList.remove("is-hidden");
+      if (retryBtn) retryBtn.classList.add("hidden");
+      setMiningControlsLockedByStartup(true);
+
+      try {
+        updateStartupUi(18, "Memuat wallet, saldo & blok lokal...", "Menyiapkan Node Bit (BIT)...");
+        setStartupCheck("chkStartupWallet", "Loading...", "warn");
+        await loadFromStorage();
+        applyMobilePlatformOptimization();
+        renderDashboard();
+        renderMiniLogBox();
+        const localHeight = Math.max(0, state.chain.length - 1);
+        setStartupCheck("chkStartupWallet", state.wallet && state.wallet.address ? "OK" : "Siap", "ok");
+
+        updateStartupUi(42, "Menghubungkan ke Node & P2P Mesh...");
+        setStartupCheck("chkStartupNode", "Loading...", "warn");
+        setStartupCheck("chkStartupMesh", "Loading...", "warn");
+        connectGlobalMesh();
+
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          setStartupCheck("chkStartupNode", "Offline", "err");
+          setStartupCheck("chkStartupHeight", `#${localHeight} (Lokal)`, "warn");
+          setStartupCheck("chkStartupMesh", "Offline", "err");
+          updateStartupUi(100, "Perangkat sedang offline. Hubungkan internet lalu coba lagi.", "Menunggu Koneksi...");
+          if (retryBtn) retryBtn.classList.remove("hidden");
+          startupSyncState.running = false;
+          return;
+        }
+
+        const syncOk = await syncWithRemoteNode(false);
+        const syncedHeight = Math.max(0, state.chain.length - 1);
+        const diffNow = getDynamicDifficulty(syncedHeight + 1);
+
+        updateStartupUi(74, "Memverifikasi tinggi blok & konsensus...");
+        setStartupCheck("chkStartupNode", syncOk ? "Terhubung" : "Fallback", syncOk ? "ok" : "warn");
+        setStartupCheck("chkStartupHeight", `#${syncedHeight}`, "ok");
+
+        const auditRes = await verifyChainIntegrityStrict(state.chain);
+        if (!auditRes.valid) {
+          setStartupCheck("chkStartupHeight", "Tidak sesuai", "err");
+          updateStartupUi(85, `Rantai lokal tidak valid di blok #${auditRes.badIndex}`, "Verifikasi Gagal");
+          if (retryBtn) retryBtn.classList.remove("hidden");
+          startupSyncState.running = false;
+          return;
+        }
+
+        updateStartupUi(94, "Menyinkronkan heartbeat & kesulitan...");
+        emitMinerHeartbeat();
+        startBackgroundTimers();
+        setStartupCheck("chkStartupMesh", `Siap • Diff ${diffNow}`, "ok");
+
+        updateStartupUi(100, `Terhubung! Tinggi blok #${syncedHeight} • Siap menambang.`, "Node Siap");
+        startupSyncState.ready = true;
+        setMiningControlsLockedByStartup(false);
+        pushPowLog(`Startup sync selesai: tinggi blok #${syncedHeight}, Diff ${diffNow}. Penambangan siap.`);
+
+        setTimeout(() => {
+          if (overlay) overlay.classList.add("is-hidden");
+        }, 450);
+      } catch (err) {
+        updateStartupUi(100, (err && err.message) ? err.message : "Gagal menyiapkan node.", "Sinkronisasi Gagal");
+        if (retryBtn) retryBtn.classList.remove("hidden");
+      } finally {
+        startupSyncState.running = false;
+      }
+    }
+
     (async function initApp() {
-      await loadFromStorage();
-      applyMobilePlatformOptimization();
-      renderDashboard();
-      renderMiniLogBox();
-      connectGlobalMesh();
-      emitMinerHeartbeat();
-      startBackgroundTimers();
-      syncWithRemoteNode(false).catch(() => {});
+      await runStartupSyncSequence();
     })();
   </script>
 </body>
