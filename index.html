@@ -338,6 +338,36 @@
       </div>
     </section>
 
+    <!-- APP OPEN LOCK OVERLAY (NUMERIC PIN / FINGERPRINT ON EVERY OPEN) -->
+    <div id="appLockOverlay" class="hidden absolute inset-0 z-[60] rounded-[28px] bg-slate-950/98 backdrop-blur-md flex flex-col items-center justify-center px-6 py-6 text-center">
+      <div class="w-[76px] h-[76px] mb-3 rounded-full bg-violet-600/25 border border-violet-400/40 flex items-center justify-center text-3xl">
+        🔐
+      </div>
+      <h2 id="txtAppLockTitle" class="text-sm font-extrabold text-white tracking-tight">Kunci Aplikasi Bit Miner</h2>
+      <p id="txtAppLockDesc" class="mono text-[10px] text-slate-300 mt-1 max-w-[270px]">
+        Masukkan PIN angka (min. 6 digit) atau gunakan Fingerprint untuk membuka.
+      </p>
+
+      <div class="w-full max-w-[290px] panel-dark rounded-2xl p-3 mt-3 space-y-2 text-left">
+        <div>
+          <label for="inpAppLockPin" class="block text-[10px] font-bold text-amber-300 mb-1">PIN Angka (Min. 6 digit)</label>
+          <input id="inpAppLockPin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Min. 6 digit angka" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+        </div>
+        <div id="appLockConfirmWrap" class="hidden">
+          <label for="inpAppLockPinConfirm" class="block text-[10px] font-bold text-emerald-300 mb-1">Ulangi PIN Angka Baru</label>
+          <input id="inpAppLockPinConfirm" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Ulangi PIN angka" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+        </div>
+        <button id="btnAppLockFingerprint" type="button" onclick="unlockAppWithFingerprint()" class="action-tile w-full py-2 rounded-lg text-[11px] font-extrabold text-emerald-300 border-emerald-400/30">
+          👆 Buka dengan Fingerprint
+        </button>
+      </div>
+
+      <div id="appLockFeedback" class="mono text-[10px] text-rose-400 mt-2 min-h-[14px]"></div>
+      <button id="btnAppLockSubmit" type="button" onclick="submitAppLockPin()" class="amber-cta w-full max-w-[290px] mt-2 py-2.5 rounded-xl text-xs font-extrabold">
+        Buka Aplikasi
+      </button>
+    </div>
+
     <!-- STARTUP SYNC LOADING OVERLAY -->
     <div id="startupSyncOverlay" class="absolute inset-0 z-50 rounded-[28px] bg-slate-950/96 backdrop-blur-md flex flex-col items-center justify-center px-6 py-6 text-center">
       <div class="w-[88px] h-[88px] mb-3 relative flex items-center justify-center">
@@ -451,13 +481,13 @@
                 <label id="lblAuthPin" for="inpAuthPin" class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
                   PIN (Min 6 chars)
                 </label>
-                <input id="inpAuthPin" type="password" inputmode="text" minlength="6" autocomplete="new-password" placeholder="Min 6 chars" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+                <input id="inpAuthPin" type="password" inputmode="numeric" pattern="[0-9]*" minlength="6" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Min 6 digits" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
               </div>
               <div id="authPinConfirmBox">
                 <label id="lblAuthPinConfirm" for="inpAuthPinConfirm" class="block text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
                   Verify PIN
                 </label>
-                <input id="inpAuthPinConfirm" type="password" inputmode="text" minlength="6" autocomplete="new-password" placeholder="Repeat PIN" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+                <input id="inpAuthPinConfirm" type="password" inputmode="numeric" pattern="[0-9]*" minlength="6" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Repeat digits" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
               </div>
             </div>
 
@@ -2830,7 +2860,7 @@
       return out;
     }
 
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 2000) {
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 950) {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
@@ -2855,6 +2885,24 @@
       } catch (_) {
         return null;
       }
+    }
+
+    async function fetchFastestNodeChainData(peerUrls) {
+      const tasks = peerUrls.map(async (baseUrl) => {
+        const data = await fetchNodeChainData(baseUrl);
+        if (!data || typeof data !== "object") {
+          throw new Error("NO_DATA");
+        }
+        return { baseUrl, data };
+      });
+      if (typeof Promise.any === "function") {
+        try {
+          return await Promise.any(tasks);
+        } catch (_) {}
+      }
+      const settled = await Promise.allSettled(tasks);
+      const okItem = settled.find((s) => s.status === "fulfilled");
+      return okItem ? okItem.value : null;
     }
 
     async function discoverActiveNodeUrl() {
@@ -3689,11 +3737,11 @@
       const pinInp = document.getElementById("inpAuthPin");
       const pinConfirmInp = document.getElementById("inpAuthPinConfirm");
 
-      const pinVal = String(pinInp ? pinInp.value : "");
-      const pinConfirmVal = String(pinConfirmInp ? pinConfirmInp.value : "");
+      const pinVal = String(pinInp ? pinInp.value : "").replace(/[^0-9]/g, "");
+      const pinConfirmVal = String(pinConfirmInp ? pinConfirmInp.value : "").replace(/[^0-9]/g, "");
 
-      if (pinVal.length < 6) {
-        setAuthFeedback(t.errAuthPinMin, true);
+      if (!/^\d{6,}$/.test(pinVal)) {
+        setAuthFeedback("PIN harus berupa angka minimal 6 digit.", true);
         return;
       }
 
@@ -5666,8 +5714,98 @@
       }
     }
 
+    let appUnlockedThisSession = false;
+    let appLockHiddenAt = 0;
+
+    function syncAppLockOverlayUi() {
+      const hasPin = Boolean(loadSavedPinHash());
+      const confirmWrap = document.getElementById("appLockConfirmWrap");
+      const desc = document.getElementById("txtAppLockDesc");
+      const submitBtn = document.getElementById("btnAppLockSubmit");
+      if (confirmWrap) confirmWrap.classList.toggle("hidden", hasPin);
+      if (desc) {
+        desc.textContent = hasPin
+          ? "Masukkan PIN angka (min. 6 digit) atau gunakan Fingerprint untuk membuka."
+          : "Buat PIN angka baru (min. 6 digit) atau gunakan Fingerprint untuk mengunci aplikasi.";
+      }
+      if (submitBtn) submitBtn.textContent = hasPin ? "Buka Aplikasi" : "Simpan PIN & Buka";
+    }
+
+    function showAppLockOverlay(reasonMsg = "") {
+      const overlay = document.getElementById("appLockOverlay");
+      const fb = document.getElementById("appLockFeedback");
+      if (fb) fb.textContent = reasonMsg || "";
+      syncAppLockOverlayUi();
+      if (overlay) overlay.classList.remove("hidden");
+    }
+
+    function hideAppLockOverlay() {
+      appUnlockedThisSession = true;
+      const overlay = document.getElementById("appLockOverlay");
+      const pinInp = document.getElementById("inpAppLockPin");
+      const confInp = document.getElementById("inpAppLockPinConfirm");
+      if (pinInp) pinInp.value = "";
+      if (confInp) confInp.value = "";
+      if (overlay) overlay.classList.add("hidden");
+    }
+
+    async function submitAppLockPin() {
+      const pinInp = document.getElementById("inpAppLockPin");
+      const confInp = document.getElementById("inpAppLockPinConfirm");
+      const fb = document.getElementById("appLockFeedback");
+      const pin = String(pinInp ? pinInp.value : "").replace(/[^0-9]/g, "");
+      const conf = String(confInp ? confInp.value : "").replace(/[^0-9]/g, "");
+
+      if (!/^\d{6,}$/.test(pin)) {
+        if (fb) fb.textContent = "PIN harus berupa angka minimal 6 digit.";
+        return;
+      }
+      const pinHash = await pbkdf2Hex(pin, "BIT_AUTH_PIN_LOCAL_V1", 100000, 32);
+      const savedHash = loadSavedPinHash();
+
+      if (savedHash) {
+        if (savedHash !== pinHash) {
+          if (fb) fb.textContent = "PIN salah.";
+          return;
+        }
+      } else {
+        if (!/^\d{6,}$/.test(conf) || pin !== conf) {
+          if (fb) fb.textContent = "Konfirmasi PIN angka harus sama (min. 6 digit).";
+          return;
+        }
+        savePinHash(pinHash);
+      }
+      authSessionState.unlocked = true;
+      hideAppLockOverlay();
+    }
+
+    async function unlockAppWithFingerprint() {
+      const fb = document.getElementById("appLockFeedback");
+      await unlockWithFingerprintGate();
+      if (authSessionState.unlocked) {
+        hideAppLockOverlay();
+      } else if (fb && !fb.textContent) {
+        fb.textContent = "Fingerprint gagal/dibatalkan. Gunakan PIN angka.";
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        appLockHiddenAt = Date.now();
+      } else if (appLockHiddenAt > 0 && Date.now() - appLockHiddenAt > 1500) {
+        appUnlockedThisSession = false;
+        showAppLockOverlay();
+      }
+    });
+
     (async function initApp() {
+      showAppLockOverlay();
       await runStartupSyncSequence();
+      const fastest = await fetchFastestNodeChainData(getCandidateNodeUrls());
+      if (fastest && fastest.data) {
+        setActivePermanentNode(fastest.baseUrl);
+        syncWithRemoteNode(false).catch(() => {});
+      }
     })();
   </script>
 </body>
