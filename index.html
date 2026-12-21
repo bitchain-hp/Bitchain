@@ -11,6 +11,7 @@
   <meta http-equiv="X-Content-Type-Options" content="nosniff" />
   <title>Bit (BIT) Miner • Consensus Node</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap');
 
@@ -3327,7 +3328,7 @@
         addrPart = String(parts[1] || "").trim();
         amtPart = String(parts[2] || "").trim();
       } else {
-        const matchAddr = raw.match(/bs:[0-9a-fA-F]{38}/);
+        const matchAddr = raw.match(/(?:bit|bs:)[0-9a-fA-F]{38}/i);
         if (matchAddr) addrPart = matchAddr[0];
         const matchAmt = raw.match(/(?:amount|amt)=([0-9]+(?:\.[0-9]{1,8})?)/i);
         if (matchAmt) amtPart = matchAmt[1];
@@ -3463,11 +3464,25 @@
       }
 
       const rawStr = bytes.map((b) => (b >= 32 && b <= 126 ? String.fromCharCode(b) : "")).join("");
-      const qrisMatch = rawStr.match(/BIT_QRIS\|bs:[0-9a-fA-F]{38}(?:\|[0-9]+(?:\.[0-9]{1,8})?)?/i);
+      const qrisMatch = rawStr.match(/BIT_QRIS\|(?:bit|bs:)[0-9a-fA-F]{38}(?:\|[0-9]+(?:\.[0-9]{1,8})?)?/i);
       if (qrisMatch) return qrisMatch[0];
-      const addrMatch = rawStr.match(/bs:[0-9a-fA-F]{38}/i);
+      const addrMatch = rawStr.match(/(?:bit|bs:)[0-9a-fA-F]{38}/i);
       if (addrMatch) return addrMatch[0].toLowerCase();
       return null;
+    }
+
+    function loadImageElementFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("IMAGE_LOAD_FAILED"));
+          img.src = String(reader.result || "");
+        };
+        reader.onerror = () => reject(new Error("FILE_READ_FAILED"));
+        reader.readAsDataURL(file);
+      });
     }
 
     async function decodeQrFromImageFile(event) {
@@ -3476,19 +3491,37 @@
       setQrScanStatus("Decoding image...", false);
 
       try {
-        const bitmap = await createImageBitmap(file);
+        let source = null;
+        let srcW = 0;
+        let srcH = 0;
+        if (typeof createImageBitmap === "function") {
+          try {
+            source = await createImageBitmap(file);
+            srcW = source.width;
+            srcH = source.height;
+          } catch (_) {
+            source = null;
+          }
+        }
+        if (!source) {
+          source = await loadImageElementFromFile(file);
+          srcW = source.naturalWidth || source.width;
+          srcH = source.naturalHeight || source.height;
+        }
         const canvas = document.getElementById("qrScanCanvas");
-        if (!canvas) return;
-        const maxSide = 512;
-        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-        canvas.width = Math.max(64, Math.floor(bitmap.width * scale));
-        canvas.height = Math.max(64, Math.floor(bitmap.height * scale));
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        if (!canvas || !srcW || !srcH) return;
+        const maxSide = 768;
+        const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+        canvas.width = Math.max(64, Math.floor(srcW * scale));
+        canvas.height = Math.max(64, Math.floor(srcH * scale));
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
 
         if (typeof BarcodeDetector !== "undefined") {
           try {
-            const det = new BarcodeDetector({ formats: ["qr_code", "data_matrix", "code_128"] });
+            const det = new BarcodeDetector({ formats: ["qr_code", "data_matrix", "code_128", "ean_13", "ean_8", "code_39"] });
             const found = await det.detect(canvas);
             if (found && found.length > 0 && found[0].rawValue) {
               applyBarcodePayloadToSend(found[0].rawValue);
@@ -3498,6 +3531,14 @@
         }
 
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        if (typeof jsQR === "function") {
+          const qrResult = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "attemptBoth" });
+          if (qrResult && qrResult.data) {
+            applyBarcodePayloadToSend(qrResult.data);
+            return;
+          }
+        }
+
         const decoded = decodeQrMatrixFromImageData(imgData);
         if (decoded) {
           applyBarcodePayloadToSend(decoded);
@@ -3570,12 +3611,23 @@
                   return;
                 }
               }
-              if (canvas) {
-                const ctx = canvas.getContext("2d");
-                canvas.width = 240;
-                canvas.height = 180;
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              if (canvas && video.videoWidth > 0 && video.videoHeight > 0) {
+                const maxSide = 480;
+                const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+                const cw = Math.max(120, Math.floor(video.videoWidth * scale));
+                const ch = Math.max(120, Math.floor(video.videoHeight * scale));
+                if (canvas.width !== cw) canvas.width = cw;
+                if (canvas.height !== ch) canvas.height = ch;
+                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                ctx.drawImage(video, 0, 0, cw, ch);
+                const imgData = ctx.getImageData(0, 0, cw, ch);
+                if (typeof jsQR === "function") {
+                  const qrLive = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "attemptBoth" });
+                  if (qrLive && qrLive.data) {
+                    applyBarcodePayloadToSend(qrLive.data);
+                    return;
+                  }
+                }
                 const jsDecoded = decodeQrMatrixFromImageData(imgData);
                 if (jsDecoded) {
                   applyBarcodePayloadToSend(jsDecoded);
