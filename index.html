@@ -2558,7 +2558,131 @@
       syncChannel = null;
     }
 
-    // === GLOBAL WSS MESH (MQTT OVER WEBSOCKET) ===
+    
+    // === WSS / WORKERS SCHEMA AUDIT & RATE-LIMIT ENGINE ===
+    const ALLOWED_MESH_MSG_TYPES = new Set([
+      "miner_heartbeat",
+      "tx_broadcast",
+      "peer_discovery_ping",
+      "block_mined",
+      "chain_synced",
+      "chain_request",
+      "lightning_htlc"
+    ]);
+    const MAX_MESH_PAYLOAD_BYTES = 262144; // 256 KB
+    const MAX_CHAIN_BLOCKS_IN_MSG = 1500;
+    const MAX_MESH_SKEW_SEC = 600;
+    const meshGlobalRateBucket = [];
+    const MAX_GLOBAL_MESH_PKTS_PER_10S = 180;
+    const wssAuditStats = {
+      accepted: 0,
+      rejectedSchema: 0,
+      rejectedRateLimit: 0,
+      lastReason: "none"
+    };
+
+    function allowGlobalMeshPacket() {
+      const now = Date.now();
+      while (meshGlobalRateBucket.length > 0 && now - meshGlobalRateBucket[0] > 10000) {
+        meshGlobalRateBucket.shift();
+      }
+      if (meshGlobalRateBucket.length >= MAX_GLOBAL_MESH_PKTS_PER_10S) {
+        wssAuditStats.rejectedRateLimit += 1;
+        wssAuditStats.lastReason = "global_rate_limit";
+        return false;
+      }
+      meshGlobalRateBucket.push(now);
+      return true;
+    }
+
+    function auditMeshPacketSchema(msg, fromGlobalMesh = false) {
+      if (!msg || typeof msg !== "object" || Array.isArray(msg)) {
+        return { ok: false, reason: "not_object" };
+      }
+      const type = String(msg.type || "");
+      if (!ALLOWED_MESH_MSG_TYPES.has(type)) {
+        return { ok: false, reason: "unknown_msg_type" };
+      }
+      const sender = String(msg.senderSessionId || "");
+      if (!sender || sender.length > 80 || !/^[a-zA-Z0-9_:-]+$/.test(sender)) {
+        return { ok: false, reason: "invalid_sender_id" };
+      }
+      if (msg.pktId !== undefined && (typeof msg.pktId !== "string" || msg.pktId.length > 128)) {
+        return { ok: false, reason: "invalid_pkt_id" };
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (msg.ts !== undefined) {
+        const tsNum = Number(msg.ts);
+        if (!Number.isFinite(tsNum) || Math.abs(nowSec - tsNum) > MAX_MESH_SKEW_SEC) {
+          return { ok: false, reason: "ts_skew_out_of_range" };
+        }
+      }
+      const payload = msg.payload;
+      if (payload !== undefined && (typeof payload !== "object" || payload === null || Array.isArray(payload))) {
+        return { ok: false, reason: "invalid_payload_object" };
+      }
+      let approxBytes = 0;
+      try {
+        approxBytes = encoder.encode(JSON.stringify(msg)).length;
+      } catch (_) {
+        return { ok: false, reason: "unserializable_msg" };
+      }
+      if (approxBytes > MAX_MESH_PAYLOAD_BYTES) {
+        return { ok: false, reason: "payload_too_large" };
+      }
+
+      if (type === "miner_heartbeat") {
+        if (!payload || typeof payload.active !== "boolean") {
+          return { ok: false, reason: "bad_heartbeat_payload" };
+        }
+      } else if (type === "tx_broadcast") {
+        const tx = payload && payload.tx;
+        if (!tx || typeof tx !== "object" || !tx.txId || !tx.from || !tx.to || !tx.signatureHex) {
+          return { ok: false, reason: "bad_tx_broadcast_schema" };
+        }
+      } else if (type === "peer_discovery_ping") {
+        const u = String((payload && payload.nodeUrl) || "").trim();
+        if (u && !PERMANENT_NODES.includes(u.replace(/\/+$/, ""))) {
+          return { ok: false, reason: "untrusted_peer_url" };
+        }
+      } else if (type === "block_mined" || type === "chain_synced") {
+        if (!payload) return { ok: false, reason: "missing_chain_payload" };
+        if (Array.isArray(payload.chain) && payload.chain.length > MAX_CHAIN_BLOCKS_IN_MSG) {
+          return { ok: false, reason: "chain_too_long" };
+        }
+        if (!Array.isArray(payload.chain) && !payload.block && !payload.resetToGenesis) {
+          return { ok: false, reason: "empty_chain_payload" };
+        }
+      } else if (type === "lightning_htlc") {
+        const ch = payload && payload.channelTx;
+        if (!ch || typeof ch !== "object" || !ch.invoiceId || !ch.from || !ch.to) {
+          return { ok: false, reason: "bad_lightning_schema" };
+        }
+      }
+
+      if (fromGlobalMesh && type === "chain_synced" && Array.isArray(payload && payload.chain) && payload.chain.length > 400) {
+        return { ok: false, reason: "wss_full_chain_blocked" };
+      }
+      return { ok: true, reason: "ok" };
+    }
+
+    function sanitizeRemoteNodePayload(data) {
+      if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+      const safePeers = Array.isArray(data.peers)
+        ? data.peers.map((u) => String(u || "").trim().replace(/\/+$/, "")).filter((u) => PERMANENT_NODES.includes(u))
+        : [];
+      const activeMiners = Math.max(1, Math.min(100000, Number(data.activeMiners) || 1));
+      const nextDifficulty = Math.max(BASE_DIFFICULTY, Math.min(MAX_DIFFICULTY, Number(data.nextDifficulty) || BASE_DIFFICULTY));
+      const chain = Array.isArray(data.chain)
+        ? data.chain.slice(0, MAX_CHAIN_BLOCKS_IN_MSG)
+        : (Array.isArray(data.blocks) ? data.blocks.slice(0, MAX_CHAIN_BLOCKS_IN_MSG) : null);
+      const mempool = Array.isArray(data.mempool)
+        ? data.mempool.slice(0, MAX_MEMPOOL_TXS)
+        : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions.slice(0, MAX_MEMPOOL_TXS) : []);
+      return { peers: safePeers, activeMiners, nextDifficulty, chain, mempool };
+    }
+
+// === GLOBAL WSS MESH (MQTT OVER WEBSOCKET) ===
     let globalMeshWs = null;
     let globalMeshBrokerIdx = 0;
     let globalMeshConnected = false;
@@ -2719,6 +2843,17 @@
 
     async function processIncomingMeshPacket(msg, fromGlobalMesh = false) {
       if (!msg || !msg.type || msg.senderSessionId === instanceSessionId) return;
+      if (!allowGlobalMeshPacket() || !allowMeshPacketFromPeer(msg.senderSessionId)) {
+        wssAuditStats.lastReason = "peer_rate_limit";
+        return;
+      }
+      const schemaAudit = auditMeshPacketSchema(msg, fromGlobalMesh);
+      if (!schemaAudit.ok) {
+        wssAuditStats.rejectedSchema += 1;
+        wssAuditStats.lastReason = schemaAudit.reason;
+        return;
+      }
+      wssAuditStats.accepted += 1;
 
       const pktKey = msg.pktId ? String(msg.pktId) : "";
       if (pktKey) {
@@ -2739,14 +2874,13 @@
         renderDashboard();
       } else if (msg.type === "tx_broadcast" && msg.payload && msg.payload.tx) {
         const incomingTx = msg.payload.tx;
-        if (await verifyTransactionSignature(incomingTx)) {
-          const exists = state.mempool.some((m) => String(m.txId) === String(incomingTx.txId));
-          if (!exists) {
-            state.mempool.push(incomingTx);
+        try {
+          const res = await acceptMempoolTxWithRbfAndAntiDoubleSpend(incomingTx);
+          if (res.accepted) {
             pruneMempoolAgainstChain();
             await saveToStorage();
           }
-        }
+        } catch (_) {}
       } else if (msg.type === "peer_discovery_ping" && msg.payload && msg.payload.nodeUrl) {
         rememberCandidateNodeUrl(msg.payload.nodeUrl);
       } else if ((msg.type === "block_mined" || msg.type === "chain_synced") && msg.payload) {
@@ -2764,21 +2898,17 @@
           ? msg.payload.chain
           : (msg.payload.block ? state.chain.concat([msg.payload.block]) : null);
         if (incomingChain && incomingChain.length > state.chain.length) {
+          const tipHash = String((incomingChain[incomingChain.length - 1] || {}).hash || "").toLowerCase();
+          if (tipHash && seenBlockHashes.has(tipHash) && incomingChain.length === state.chain.length + 1) {
+            return;
+          }
           const check = await verifyChainIntegrityStrict(incomingChain);
           if (check.valid) {
             state.chain = incomingChain;
+            if (tipHash) seenBlockHashes.add(tipHash);
             pruneMempoolAgainstChain();
-            // Race-abort active local worker so node immediately mines on new tip
             if (state.isBusyMining) {
-              state.abortFlag = true;
-              if (activeWorker) {
-                try {
-                  activeWorker.postMessage({ type: "stop" });
-                  activeWorker.terminate();
-                } catch (_) {}
-                activeWorker = null;
-              }
-              fallbackLoopActive = false;
+              abortActivePowWorkerForRace("PEER_TIP_" + (incomingChain.length - 1));
             }
             pushPowLog(`Global P2P tip updated to #${state.chain.length - 1}`);
             await saveToStorage();
@@ -3078,20 +3208,14 @@
             setActivePermanentNode(baseUrl);
             switchedActive = true;
           }
+          const safeData = sanitizeRemoteNodePayload(data);
+          if (!safeData) continue;
           rememberCandidateNodeUrl(baseUrl);
-          if (Array.isArray(data.peers)) {
-            data.peers.forEach(rememberCandidateNodeUrl);
-          }
-          if (typeof data.activeMiners === "number") {
-            remoteNodeStats.activeMiners = Math.max(remoteNodeStats.activeMiners || 1, data.activeMiners);
-          }
-          if (typeof data.nextDifficulty === "number") {
-            remoteNodeStats.nextDifficulty = Math.max(remoteNodeStats.nextDifficulty || BASE_DIFFICULTY, data.nextDifficulty);
-          }
+          safeData.peers.forEach(rememberCandidateNodeUrl);
+          remoteNodeStats.activeMiners = Math.max(remoteNodeStats.activeMiners || 1, safeData.activeMiners);
+          remoteNodeStats.nextDifficulty = Math.max(remoteNodeStats.nextDifficulty || BASE_DIFFICULTY, safeData.nextDifficulty);
 
-          const remoteChain = Array.isArray(data.chain)
-            ? data.chain
-            : (Array.isArray(data.blocks) ? data.blocks : null);
+          const remoteChain = safeData.chain;
 
           if (remoteChain && remoteChain.length > 0) {
             const remoteCheck = await verifyChainIntegrityStrict(remoteChain);
@@ -3108,9 +3232,7 @@
             }
           }
 
-          const incomingMempool = Array.isArray(data.mempool)
-            ? data.mempool
-            : (Array.isArray(data.pendingTransactions) ? data.pendingTransactions : []);
+          const incomingMempool = safeData.mempool;
           for (const tx of incomingMempool) {
             if (tx && tx.txId && !state.mempool.some((m) => String(m.txId) === String(tx.txId))) {
               if (await verifyTransactionSignature(tx)) {
@@ -3188,7 +3310,156 @@
     }
 
 
-    // === BITCOIN-STYLE MEMPOOL, UNCONFIRMED CHAIN (CPFP/RBF) & LIGHTNING L2 ===
+    
+    // === MEMPOOL VALIDATION, ANTI-DOUBLE-SPEND, RBF & ANTI-RACE ENGINE ===
+    const meshRateBuckets = new Map();
+    const seenBlockHashes = new Set();
+    const MAX_MEMPOOL_TXS = 500;
+    const MAX_TX_AGE_SEC = 86400;
+    const MAX_FUTURE_DRIFT_SEC = 300;
+    const MAX_PEER_PKTS_PER_10S = 40;
+
+    function allowMeshPacketFromPeer(senderSessionId) {
+      const key = String(senderSessionId || "anon").slice(0, 64);
+      const now = Date.now();
+      const windowMs = 10000;
+      const bucket = (meshRateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+      if (bucket.length >= MAX_PEER_PKTS_PER_10S) {
+        return false;
+      }
+      bucket.push(now);
+      meshRateBuckets.set(key, bucket);
+      return true;
+    }
+
+    function getConfirmedTxIndexSets(chainArr) {
+      const confirmedIds = new Set();
+      const confirmedNonces = new Set();
+      for (let i = 1; i < (chainArr || []).length; i++) {
+        const blk = chainArr[i];
+        const list = Array.isArray(blk && blk.txs) && blk.txs.length > 0
+          ? blk.txs
+          : (blk && blk.tx ? [blk.tx] : []);
+        for (const tx of list) {
+          if (!tx) continue;
+          if (tx.txId) confirmedIds.add(String(tx.txId));
+          if (tx.txNonce) confirmedNonces.add(`${String(tx.from || "").toLowerCase()}:${String(tx.txNonce)}`);
+        }
+      }
+      return { confirmedIds, confirmedNonces };
+    }
+
+    async function validateMempoolTxStrict(tx, chainArr = state.chain, existingMempool = state.mempool) {
+      if (!tx || typeof tx !== "object") return { ok: false, reason: "malformed_tx" };
+      const txId = String(tx.txId || "");
+      const txNonce = String(tx.txNonce || "");
+      const from = String(tx.from || "").trim().toLowerCase();
+      const to = String(tx.to || "").trim().toLowerCase();
+      if (!txId || !/^[0-9a-f]{8,}$/i.test(txNonce)) return { ok: false, reason: "bad_tx_id_or_nonce" };
+      if (!from || !to || from === to) return { ok: false, reason: "bad_addresses" };
+      if (!(await validateBitAddress(from)) || !(await validateBitAddress(to))) {
+        return { ok: false, reason: "invalid_address_checksum" };
+      }
+      const amt = BigInt(tx.amountUnits || "0");
+      const fee = BigInt(tx.feeUnits || "0");
+      if (amt < 1n || fee < MIN_FEE_UNITS || fee > MAX_FEE_UNITS) {
+        return { ok: false, reason: "invalid_amount_or_fee" };
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      const ts = Number(tx.timestamp || 0);
+      if (!Number.isFinite(ts) || ts < nowSec - MAX_TX_AGE_SEC || ts > nowSec + MAX_FUTURE_DRIFT_SEC) {
+        return { ok: false, reason: "stale_or_future_tx" };
+      }
+
+      const confirmed = getConfirmedTxIndexSets(chainArr);
+      if (confirmed.confirmedIds.has(txId) || confirmed.confirmedNonces.has(`${from}:${txNonce}`)) {
+        return { ok: false, reason: "already_confirmed" };
+      }
+
+      const sigOk = await verifyTransactionSignature(tx);
+      if (!sigOk) return { ok: false, reason: "invalid_signature" };
+
+      const ledger = auditChainBalancesAndReplay(chainArr);
+      if (!ledger.ok) return { ok: false, reason: "ledger_audit_failed" };
+      const baseBal = ledger.balances.get(from) || 0n;
+
+      let pendingSpendOther = 0n;
+      for (const m of existingMempool || []) {
+        if (!m || String(m.txId) === txId) continue;
+        if (String(m.from || "").trim().toLowerCase() === from) {
+          pendingSpendOther += BigInt(m.amountUnits || "0") + BigInt(m.feeUnits || "0");
+        }
+      }
+      if (baseBal < pendingSpendOther + amt + fee) {
+        return { ok: false, reason: "insufficient_effective_balance" };
+      }
+      return { ok: true, reason: "ok" };
+    }
+
+    async function acceptMempoolTxWithRbfAndAntiDoubleSpend(txPayload) {
+      pruneMempoolAgainstChain();
+      const from = String(txPayload.from || "").trim().toLowerCase();
+      const txId = String(txPayload.txId || "");
+      const txNonce = String(txPayload.txNonce || "");
+
+      const dupExact = (state.mempool || []).some((m) =>
+        m && (String(m.txId) === txId || (String(m.from || "").toLowerCase() === from && String(m.txNonce || "") === txNonce))
+      );
+      if (dupExact) return { accepted: false, mode: "DUPLICATE" };
+
+      // Check RBF replacement candidate (same sender + replaceable sequence or explicit replacesTxId)
+      const rbfIdx = (state.mempool || []).findIndex((m) =>
+        m &&
+        String(m.from || "").trim().toLowerCase() === from &&
+        (String(m.txId) === String(txPayload.replacesTxId || "") ||
+         (txPayload.rbfEnabled && Number(m.sequence || 0xffffffff) < 0xfffffffe && String(m.txNonce || "") === txNonce))
+      );
+
+      const candidatePool = (state.mempool || []).filter((_, i) => i !== rbfIdx);
+      const check = await validateMempoolTxStrict(txPayload, state.chain, candidatePool);
+      if (!check.ok) {
+        throw new Error("MEMPOOL_REJECTED:" + check.reason);
+      }
+
+      if (rbfIdx >= 0) {
+        const oldTx = state.mempool[rbfIdx];
+        const oldFee = BigInt(oldTx.feeUnits || "0");
+        const newFee = BigInt(txPayload.feeUnits || "0");
+        const minBump = oldFee + ((oldFee + 9n) / 10n); // >=10% RBF bump
+        if (newFee < minBump) {
+          throw new Error("RBF_FEE_BUMP_TOO_LOW");
+        }
+        state.mempool[rbfIdx] = txPayload;
+        pushPowLog(`RBF accepted ${oldTx.txId.slice(0, 10)} -> ${txId.slice(0, 10)} (${computeTxFeeRateSatVb(txPayload).toFixed(2)} sat/vB)`);
+        return { accepted: true, mode: "RBF" };
+      }
+
+      if (state.mempool.length >= MAX_MEMPOOL_TXS) {
+        state.mempool.sort((a, b) => computeTxFeeRateSatVb(b) - computeTxFeeRateSatVb(a));
+        state.mempool.pop();
+      }
+      state.mempool.push(txPayload);
+      if (txPayload.cpfpParentTxId) {
+        pushPowLog(`CPFP child ${txId.slice(0, 10)} linked to ${String(txPayload.cpfpParentTxId).slice(0, 10)}`);
+        return { accepted: true, mode: "CPFP" };
+      }
+      return { accepted: true, mode: "MEMPOOL" };
+    }
+
+    function abortActivePowWorkerForRace(reason = "NEW_TIP") {
+      state.abortFlag = true;
+      fallbackLoopActive = false;
+      if (activeWorker) {
+        try {
+          activeWorker.postMessage({ type: "stop" });
+          activeWorker.terminate();
+        } catch (_) {}
+        activeWorker = null;
+      }
+      pushPowLog(`Anti-race: aborted stale PoW worker (${reason})`);
+    }
+
+// === BITCOIN-STYLE MEMPOOL, UNCONFIRMED CHAIN (CPFP/RBF) & LIGHTNING L2 ===
     const BIT_L2_CHANNELS_KEY = "bit_lightning_channels_v1";
     let lightningChannels = (() => {
       try {
@@ -5009,9 +5280,15 @@
               reject(new Error("POW_VERIFICATION_FAILED"));
               return;
             }
+            const tipNow = state.chain[state.chain.length - 1];
+            if (!tipNow || candidate.index !== tipNow.index + 1 || candidate.prevHash !== tipNow.hash) {
+              reject(new Error("STALE_BLOCK_RACE"));
+              return;
+            }
 
             recordHashrateSample(finalRate);
             state.chain.push(candidate);
+            if (candidate.hash) seenBlockHashes.add(String(candidate.hash).toLowerCase());
             pruneMempoolAgainstChain();
             broadcastSyncMessage("block_mined", { block: candidate, chain: state.chain });
             pushBlockToRemoteNode(candidate).catch(() => {});
@@ -5659,7 +5936,8 @@
         if (parentPending) {
           signedTx.cpfpParentTxId = parentPending.txId;
         }
-        const queueMode = applyRbfOrCpfpToMempool(signedTx);
+        const queueRes = await acceptMempoolTxWithRbfAndAntiDoubleSpend(signedTx);
+        const queueMode = queueRes.mode;
         broadcastSyncMessage("tx_broadcast", { tx: signedTx });
         pushTxToRemoteNode(signedTx).catch(() => {});
         await saveToStorage();
