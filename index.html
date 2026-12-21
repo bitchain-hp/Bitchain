@@ -2333,7 +2333,8 @@
         miner: blk.miner,
         rewardUnits: String(blk.rewardUnits ?? "0"),
         feesUnits: String(blk.feesUnits ?? "0"),
-        tx: blk.tx || null
+        tx: blk.tx || null,
+        txs: Array.isArray(blk.txs) && blk.txs.length > 0 ? blk.txs : undefined
       });
     }
 
@@ -2383,31 +2384,35 @@
         }
 
         const miner = String(b.miner || "").trim().toLowerCase();
-        const hasTx = Boolean(b.tx && typeof b.tx === "object");
+        const blockTxs = Array.isArray(b.txs) && b.txs.length > 0
+          ? b.txs
+          : (b.tx && typeof b.tx === "object" ? [b.tx] : []);
 
-        if (hasTx) {
-          const txFrom = String(b.tx.from || "").trim().toLowerCase();
-          const txTo = String(b.tx.to || "").trim().toLowerCase();
-          const amt = BigInt(b.tx.amountUnits || "0");
-          const txFee = BigInt(b.tx.feeUnits || "0");
+        if (blockTxs.length > 0) {
+          let sumTxFees = 0n;
+          for (const oneTx of blockTxs) {
+            const txFrom = String(oneTx.from || "").trim().toLowerCase();
+            const txTo = String(oneTx.to || "").trim().toLowerCase();
+            const amt = BigInt(oneTx.amountUnits || "0");
+            const txFee = BigInt(oneTx.feeUnits || "0");
 
-          if (!txFrom || !txTo || txFrom === txTo || amt < 1n || txFee < MIN_FEE_UNITS || txFee > MAX_FEE_UNITS) {
-            return { ok: false, badIndex: i, reason: "invalid_tx_fields", balances };
+            if (!txFrom || !txTo || txFrom === txTo || amt < 1n || txFee < MIN_FEE_UNITS || txFee > MAX_FEE_UNITS) {
+              return { ok: false, badIndex: i, reason: "invalid_tx_fields", balances };
+            }
+            const senderCurr = balances.get(txFrom) || 0n;
+            const totalSpend = amt + txFee;
+            if (senderCurr < totalSpend) {
+              return { ok: false, badIndex: i, reason: "overspend_at_block_" + i, balances };
+            }
+            balances.set(txFrom, senderCurr - totalSpend);
+            addBal(txTo, amt);
+            sumTxFees += txFee;
           }
-          if (fee !== txFee) {
+          if (fee !== sumTxFees) {
             return { ok: false, badIndex: i, reason: "fee_mismatch", balances };
           }
-
-          const senderCurr = balances.get(txFrom) || 0n;
-          const totalSpend = amt + txFee;
-          if (senderCurr < totalSpend) {
-            return { ok: false, badIndex: i, reason: "overspend_at_block_" + i, balances };
-          }
-
-          balances.set(txFrom, senderCurr - totalSpend);
-          addBal(txTo, amt);
           if (miner && miner !== "genesis") {
-            addBal(miner, rew + txFee);
+            addBal(miner, rew + sumTxFees);
           }
         } else {
           if (fee !== 0n) {
@@ -2456,22 +2461,25 @@
         if (!powOk) {
           return { valid: false, badIndex: i, reason: "invalid_pow_hash" };
         }
-        if (curr.tx && typeof curr.tx === "object") {
-          const txId = String(curr.tx.txId || "");
-          const txNonceKey = `${String(curr.tx.from || "").toLowerCase()}:${String(curr.tx.txNonce || "")}`;
+        const checkTxs = Array.isArray(curr.txs) && curr.txs.length > 0
+          ? curr.txs
+          : (curr.tx && typeof curr.tx === "object" ? [curr.tx] : []);
+        for (const oneTx of checkTxs) {
+          const txId = String(oneTx.txId || "");
+          const txNonceKey = `${String(oneTx.from || "").toLowerCase()}:${String(oneTx.txNonce || "")}`;
           if (txId) {
             if (seenTxIds.has(txId)) {
               return { valid: false, badIndex: i, reason: "duplicate_tx" };
             }
             seenTxIds.add(txId);
           }
-          if (curr.tx.txNonce) {
+          if (oneTx.txNonce) {
             if (seenTxNonces.has(txNonceKey)) {
               return { valid: false, badIndex: i, reason: "duplicate_tx_nonce" };
             }
             seenTxNonces.add(txNonceKey);
           }
-          const sigOk = await verifyTransactionSignature(curr.tx);
+          const sigOk = await verifyTransactionSignature(oneTx);
           if (!sigOk) {
             return { valid: false, badIndex: i, reason: "invalid_tx_signature" };
           }
@@ -3179,6 +3187,139 @@
       }
     }
 
+
+    // === BITCOIN-STYLE MEMPOOL, UNCONFIRMED CHAIN (CPFP/RBF) & LIGHTNING L2 ===
+    const BIT_L2_CHANNELS_KEY = "bit_lightning_channels_v1";
+    let lightningChannels = (() => {
+      try {
+        const raw = localStorage.getItem(BIT_L2_CHANNELS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        return [];
+      }
+    })();
+
+    function saveLightningChannels() {
+      try {
+        localStorage.setItem(BIT_L2_CHANNELS_KEY, JSON.stringify(lightningChannels.slice(-40)));
+      } catch (_) {}
+    }
+
+    function computeTxFeeRateSatVb(tx) {
+      const fee = BigInt(tx.feeUnits || "0");
+      const vBytes = BigInt(Math.max(110, Number(tx.vBytes || 140)));
+      return Number(fee / vBytes) || (Number(fee) / Number(vBytes));
+    }
+
+    function getUnconfirmedDeltaForAddress(addr) {
+      if (!addr) return 0n;
+      const target = String(addr).trim().toLowerCase();
+      let delta = 0n;
+      for (const tx of state.mempool || []) {
+        if (!tx) continue;
+        const from = String(tx.from || "").trim().toLowerCase();
+        const to = String(tx.to || "").trim().toLowerCase();
+        const amt = BigInt(tx.amountUnits || "0");
+        const fee = BigInt(tx.feeUnits || "0");
+        if (from === target) delta -= (amt + fee);
+        if (to === target) delta += amt;
+      }
+      return delta;
+    }
+
+    function selectMempoolBatchForBlock(maxTxs = 250) {
+      pruneMempoolAgainstChain();
+      const ledger = auditChainBalancesAndReplay(state.chain);
+      const runningBal = ledger.ok ? new Map(ledger.balances) : new Map();
+
+      const childBoost = new Map();
+      for (const tx of state.mempool || []) {
+        if (tx && tx.cpfpParentTxId) {
+          const prev = childBoost.get(String(tx.cpfpParentTxId)) || 0n;
+          childBoost.set(String(tx.cpfpParentTxId), prev + BigInt(tx.feeUnits || "0"));
+        }
+      }
+
+      const sorted = (state.mempool || []).slice().sort((a, b) => {
+        const effA = BigInt(a.feeUnits || "0") + (childBoost.get(String(a.txId)) || 0n);
+        const effB = BigInt(b.feeUnits || "0") + (childBoost.get(String(b.txId)) || 0n);
+        const rateA = Number(effA) / Math.max(110, Number(a.vBytes || 140));
+        const rateB = Number(effB) / Math.max(110, Number(b.vBytes || 140));
+        if (rateB !== rateA) return rateB - rateA;
+        return Number(a.timestamp || 0) - Number(b.timestamp || 0);
+      });
+
+      const selected = [];
+      let totalFees = 0n;
+      for (const tx of sorted) {
+        if (selected.length >= maxTxs) break;
+        const from = String(tx.from || "").trim().toLowerCase();
+        const to = String(tx.to || "").trim().toLowerCase();
+        const amt = BigInt(tx.amountUnits || "0");
+        const fee = BigInt(tx.feeUnits || "0");
+        if (!from || !to || from === to || amt < 1n) continue;
+        const avail = runningBal.get(from) || 0n;
+        if (avail < amt + fee) continue;
+        runningBal.set(from, avail - (amt + fee));
+        runningBal.set(to, (runningBal.get(to) || 0n) + amt);
+        totalFees += fee;
+        selected.push(tx);
+      }
+      return { txs: selected, totalFeesUnits: totalFees };
+    }
+
+    function applyRbfOrCpfpToMempool(txPayload) {
+      const from = String(txPayload.from || "").trim().toLowerCase();
+      const idx = state.mempool.findIndex((m) =>
+        String(m.from || "").trim().toLowerCase() === from &&
+        (String(m.txId) === String(txPayload.replacesTxId || "") ||
+         (txPayload.rbfEnabled && Number(m.sequence || 0xffffffff) < 0xfffffffe))
+      );
+      if (idx >= 0) {
+        const oldTx = state.mempool[idx];
+        const oldFee = BigInt(oldTx.feeUnits || "0");
+        const newFee = BigInt(txPayload.feeUnits || "0");
+        if (newFee <= oldFee) {
+          throw new Error("RBF_FEE_TOO_LOW");
+        }
+        state.mempool[idx] = txPayload;
+        pushPowLog(`RBF replaced ${oldTx.txId.slice(0, 10)} with higher fee rate (${computeTxFeeRateSatVb(txPayload).toFixed(2)} sat/vB)`);
+        return "RBF";
+      }
+      state.mempool.push(txPayload);
+      if (txPayload.cpfpParentTxId) {
+        pushPowLog(`CPFP child tx queued to accelerate parent ${String(txPayload.cpfpParentTxId).slice(0, 10)}`);
+        return "CPFP";
+      }
+      return "MEMPOOL";
+    }
+
+    function settleLightningOffChainPayment(toAddr, amountUnits, memo = "") {
+      const fromAddr = String(state.wallet.address || "").trim().toLowerCase();
+      const cleanTo = String(toAddr || "").trim().toLowerCase();
+      const onChainBal = getBalanceUnits(fromAddr);
+      const unconfDelta = getUnconfirmedDeltaForAddress(fromAddr);
+      const effectiveBal = onChainBal + unconfDelta;
+      if (effectiveBal < amountUnits) {
+        throw new Error("INSUFFICIENT_BALANCE");
+      }
+      const invoiceId = "lnbc_bit_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+      const entry = {
+        invoiceId,
+        from: fromAddr,
+        to: cleanTo,
+        amountUnits: amountUnits.toString(),
+        memo: String(memo || "Instant Off-Chain HTLC"),
+        status: "SETTLED_OFFCHAIN",
+        settledAt: Math.floor(Date.now() / 1000)
+      };
+      lightningChannels.push(entry);
+      saveLightningChannels();
+      broadcastSyncMessage("lightning_htlc", { channelTx: entry });
+      pushPowLog(`Lightning L2 instant payment ${formatUnits(amountUnits)} BIT -> ${cleanTo.slice(0, 12)}... (off-chain)`);
+      return entry;
+    }
+
     function pruneMempoolAgainstChain() {
       if (!Array.isArray(state.mempool) || state.mempool.length === 0) {
         state.mempool = [];
@@ -3187,9 +3328,14 @@
       const confirmedTxIds = new Set();
       const confirmedTxNonces = new Set();
       for (let i = 1; i < state.chain.length; i++) {
-        const tx = state.chain[i] && state.chain[i].tx;
-        if (tx && tx.txId) confirmedTxIds.add(String(tx.txId));
-        if (tx && tx.txNonce) confirmedTxNonces.add(`${String(tx.from || "").toLowerCase()}:${String(tx.txNonce)}`);
+        const blk = state.chain[i];
+        const list = Array.isArray(blk && blk.txs) && blk.txs.length > 0
+          ? blk.txs
+          : (blk && blk.tx ? [blk.tx] : []);
+        for (const tx of list) {
+          if (tx && tx.txId) confirmedTxIds.add(String(tx.txId));
+          if (tx && tx.txNonce) confirmedTxNonces.add(`${String(tx.from || "").toLowerCase()}:${String(tx.txNonce)}`);
+        }
       }
       state.mempool = state.mempool.filter((tx) => {
         if (!tx || !tx.txId) return false;
@@ -4595,8 +4741,13 @@
       setTextSafe("btnHeaderAddr", activeAddr || "bs:not-connected");
 
       const balUnits = getBalanceUnits(activeAddr);
+      const unconfDelta = getUnconfirmedDeltaForAddress(activeAddr);
+      const mempoolCount = Array.isArray(state.mempool) ? state.mempool.length : 0;
       setTextSafe("valBalanceBit", formatUnits(balUnits));
-      setTextSafe("valBalanceUnits", `≈ ${balUnits.toLocaleString()} Units`);
+      const unconfTag = unconfDelta !== 0n
+        ? ` • Unconf ${unconfDelta > 0n ? "+" : ""}${formatUnits(unconfDelta)}`
+        : (mempoolCount > 0 ? ` • Mempool ${mempoolCount} tx` : "");
+      setTextSafe("valBalanceUnits", `≈ ${balUnits.toLocaleString()} Units${unconfTag}`);
 
       const hrRounded = Math.round(state.hashrate).toLocaleString();
       const activeMining = state.isAutoMining || state.isBusyMining;
@@ -4747,7 +4898,11 @@
         const nextIndex = prev.index + 1;
         const mintedUnits = getTotalMintedUnits();
         const rewardUnits = calculateBlockRewardUnits(nextIndex, mintedUnits);
-        const feesUnits = selectedTx ? BigInt(selectedTx.feeUnits || "0") : 0n;
+        const batchSelection = (!selectedTx && Array.isArray(state.mempool) && state.mempool.length > 0)
+          ? selectMempoolBatchForBlock(250)
+          : { txs: selectedTx ? [selectedTx] : [], totalFeesUnits: selectedTx ? BigInt(selectedTx.feeUnits || "0") : 0n };
+        const blockTxs = batchSelection.txs;
+        const feesUnits = batchSelection.totalFeesUnits;
         const ts = Math.max(Number(prev.timestamp || 0), Math.floor(Date.now() / 1000));
         const dynamicDiff = getDynamicDifficulty(nextIndex);
         const activeTarget = getTargetForDifficulty(dynamicDiff);
@@ -4762,7 +4917,8 @@
           miner: state.wallet.address,
           rewardUnits: rewardUnits.toString(),
           feesUnits: feesUnits.toString(),
-          tx: selectedTx || null
+          tx: blockTxs[0] || null,
+          txs: blockTxs.length > 0 ? blockTxs : undefined
         });
 
         state.abortFlag = false;
@@ -4843,7 +4999,8 @@
               miner: state.wallet.address,
               rewardUnits: rewardUnits.toString(),
               feesUnits: feesUnits.toString(),
-              tx: selectedTx || null,
+              tx: blockTxs[0] || null,
+          txs: blockTxs.length > 0 ? blockTxs : undefined,
               hash: String(m.hash || "")
             };
 
@@ -5495,26 +5652,26 @@
         senderPubKeyHex: sigBundle.pubKeyHex
       });
 
-      const wasAutoMining = state.isAutoMining;
-      stopContinuousMining(false, false);
-
       try {
-        await enqueueVerifiedTransaction(signedTx);
-        const blk = await mineConsensusBlockWithWorker(signedTx, false);
-        pruneMempoolAgainstChain();
+        signedTx.vBytes = 140;
+        signedTx.sequence = 0xfffffffd;
+        const parentPending = state.mempool.find((m) => String(m.from || "").toLowerCase() === toAddr);
+        if (parentPending) {
+          signedTx.cpfpParentTxId = parentPending.txId;
+        }
+        const queueMode = applyRbfOrCpfpToMempool(signedTx);
+        broadcastSyncMessage("tx_broadcast", { tx: signedTx });
+        pushTxToRemoteNode(signedTx).catch(() => {});
         await saveToStorage();
         closeModal();
         renderDashboard();
         renderMiniLogBox();
+        const feeRate = computeTxFeeRateSatVb(signedTx).toFixed(2);
         setToast(
-          t.txConfirmed.replace("%d", blk.index).replace("%s", formatUnits(feeUnits)),
+          `Tx broadcast to mempool (${queueMode} • ${feeRate} sat/vB). Waiting for network miners.`,
           false
         );
-        if (wasAutoMining && !state.userStoppedMining) {
-          state.isAutoMining = true;
-          state.abortFlag = false;
-          runContinuousMiningLoop();
-        }
+        pushPowLog(`Broadcast Tx ${signedTx.txId.slice(0, 10)} (${queueMode}, ${feeRate} sat/vB) — unconfirmed chain ready.`);
       } catch (err) {
         state.mempool = state.mempool.filter((m) => m.txId !== signedTx.txId);
         setToast(err.message || "Transaction failed", true);
@@ -5849,6 +6006,14 @@
         showAppLockOverlay();
       }
     });
+
+    window.BitBitcoinLayer = {
+      settleLightningOffChainPayment,
+      getLightningChannels: () => lightningChannels.slice(),
+      computeTxFeeRateSatVb,
+      getUnconfirmedDeltaForAddress,
+      selectMempoolBatchForBlock
+    };
 
     (async function initApp() {
       showAppLockOverlay();
