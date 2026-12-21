@@ -6285,6 +6285,170 @@
       }
     });
 
+    // === AUDIT KEAMANAN KUNCI & PEMULIHAN DOMPET (NON-DESTRUKTIF) ===
+    const KEY_AUDIT_LOCKOUT_KEY = "bit_pin_audit_lockout_v1";
+    const KEY_AUDIT_MAX_ATTEMPTS = 5;
+    const KEY_AUDIT_LOCK_MS = 30000;
+
+    function getPinAuditLockoutState() {
+      try {
+        const raw = localStorage.getItem(KEY_AUDIT_LOCKOUT_KEY);
+        if (!raw) return { fails: 0, lockedUntil: 0 };
+        const parsed = JSON.parse(raw);
+        return {
+          fails: Math.max(0, Number(parsed.fails) || 0),
+          lockedUntil: Math.max(0, Number(parsed.lockedUntil) || 0)
+        };
+      } catch (_) {
+        return { fails: 0, lockedUntil: 0 };
+      }
+    }
+
+    function setPinAuditLockoutState(fails, lockedUntil = 0) {
+      try {
+        localStorage.setItem(KEY_AUDIT_LOCKOUT_KEY, JSON.stringify({ fails, lockedUntil }));
+      } catch (_) {}
+    }
+
+    function checkPinAuditCooldown() {
+      const st = getPinAuditLockoutState();
+      const now = Date.now();
+      if (st.lockedUntil > now) {
+        const waitSec = Math.ceil((st.lockedUntil - now) / 1000);
+        return { locked: true, waitSec };
+      }
+      return { locked: false, waitSec: 0 };
+    }
+
+    function recordPinAuditResult(success) {
+      if (success) {
+        setPinAuditLockoutState(0, 0);
+        return;
+      }
+      const st = getPinAuditLockoutState();
+      const nextFails = st.fails + 1;
+      if (nextFails >= KEY_AUDIT_MAX_ATTEMPTS) {
+        const multiplier = Math.min(8, Math.pow(2, nextFails - KEY_AUDIT_MAX_ATTEMPTS));
+        setPinAuditLockoutState(nextFails, Date.now() + KEY_AUDIT_LOCK_MS * multiplier);
+      } else {
+        setPinAuditLockoutState(nextFails, 0);
+      }
+    }
+
+    // 1. Audit sanitasi frasa 12 kata (bersihkan zero-width char tanpa mengubah derivasi)
+    const _origSanitize12Phrase = sanitize12Phrase;
+    sanitize12Phrase = function (rawInput) {
+      const cleaned = String(rawInput || "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      return _origSanitize12Phrase(cleaned);
+    };
+
+    // 2. Audit anti-brute-force pada submitAppLockPin (tanpa ubah UI)
+    const _origSubmitAppLockPin = submitAppLockPin;
+    submitAppLockPin = async function () {
+      const fb = document.getElementById("appLockFeedback");
+      const cool = checkPinAuditCooldown();
+      if (cool.locked) {
+        if (fb) fb.textContent = `Terlalu banyak percobaan. Tunggu ${cool.waitSec} detik.`;
+        return;
+      }
+      const beforeUnlocked = Boolean(appUnlockedThisSession);
+      await _origSubmitAppLockPin();
+      if (appUnlockedThisSession && !beforeUnlocked) {
+        recordPinAuditResult(true);
+      } else if (fb && fb.textContent && fb.textContent.toLowerCase().includes("salah")) {
+        recordPinAuditResult(false);
+        const afterCool = checkPinAuditCooldown();
+        if (afterCool.locked) {
+          fb.textContent = `PIN terkunci sementara (${afterCool.waitSec} detik) demi keamanan.`;
+        }
+      }
+    };
+
+    // 3. Audit anti-brute-force pada submitAuthSecurityGate
+    const _origSubmitAuthSecurityGate = submitAuthSecurityGate;
+    submitAuthSecurityGate = async function () {
+      const cool = checkPinAuditCooldown();
+      if (cool.locked) {
+        setAuthFeedback(`Terlalu banyak percobaan. Tunggu ${cool.waitSec} detik.`, true);
+        return;
+      }
+      const beforeUnlocked = Boolean(authSessionState.unlocked);
+      await _origSubmitAuthSecurityGate();
+      if (authSessionState.unlocked && !beforeUnlocked) {
+        recordPinAuditResult(true);
+      } else {
+        const fb = document.getElementById("authFeedbackLine");
+        if (fb && fb.textContent && /wrong|tidak sesuai|incorrect/i.test(fb.textContent)) {
+          recordPinAuditResult(false);
+        }
+      }
+    };
+
+    // 4. Audit pembersihan clipboard otomatis saat menyalin Private Key / 12 Kata
+    const _origCopyTextValue = copyTextValue;
+    let _sensitiveClipboardTimer = null;
+    copyTextValue = function (text, btnId, inputId) {
+      _origCopyTextValue(text, btnId, inputId);
+      const isSensitiveBtn = btnId === "btnCopyDetailPhrase" || btnId === "btnCopyDetailPrivKey" || btnId === "btnSmallCopyPhrase";
+      if (isSensitiveBtn && navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
+        if (_sensitiveClipboardTimer) clearTimeout(_sensitiveClipboardTimer);
+        _sensitiveClipboardTimer = setTimeout(() => {
+          navigator.clipboard.writeText("").catch(() => {});
+        }, 45000);
+      }
+    };
+
+    // 5. Audit verifikasi pasangan kunci & alamat saat pemulihan / impor backup JSON
+    async function verifyWalletKeypairConsistency(walletObj) {
+      if (!walletObj || !walletObj.address) return { ok: true, reason: "no_wallet" };
+      const addrLower = String(walletObj.address).trim().toLowerCase();
+      if (!(await validateBitAddress(addrLower))) {
+        return { ok: false, reason: "invalid_address_checksum" };
+      }
+      if (walletObj.privKeyHex) {
+        try {
+          const rebuilt = await buildWalletFromPrivateHex(walletObj.privKeyHex, walletObj.authType || "private_key", walletObj.phrase || "");
+          if (rebuilt.address.toLowerCase() !== addrLower) {
+            const strippedRebuilt = rebuilt.address.replace(/^bit/i, "").toLowerCase();
+            const strippedOrig = addrLower.replace(/^(bit|bs:)/i, "").toLowerCase();
+            if (strippedRebuilt !== strippedOrig) {
+              return { ok: false, reason: "address_privkey_mismatch" };
+            }
+          }
+        } catch (_) {
+          return { ok: false, reason: "privkey_derivation_error" };
+        }
+      }
+      return { ok: true, reason: "ok" };
+    }
+
+    // 6. Audit diagnostik yang bisa dipanggil dari console: BitKeySecurityAudit.run()
+    window.BitKeySecurityAudit = {
+      async run() {
+        const hasPin = Boolean(loadSavedPinHash());
+        const hasFp = Boolean(loadFingerprintRecord());
+        const lockout = getPinAuditLockoutState();
+        const walletCheck = await verifyWalletKeypairConsistency(state.wallet);
+        const chainCheck = await verifyChainIntegrityStrict(state.chain);
+        return {
+          hasPinConfigured: hasPin,
+          hasFingerprintConfigured: hasFp,
+          pinFailedAttempts: lockout.fails,
+          pinLockedUntil: lockout.lockedUntil,
+          walletKeypairValid: walletCheck.ok,
+          walletKeypairReason: walletCheck.reason,
+          chainIntegrityValid: chainCheck.valid,
+          chainHeight: Math.max(0, state.chain.length - 1),
+          activeAddress: state.wallet ? state.wallet.address : null,
+          secureContext: Boolean(window.isSecureContext)
+        };
+      },
+      verifyWalletKeypairConsistency
+    };
+
     window.BitBitcoinLayer = {
       settleLightningOffChainPayment,
       getLightningChannels: () => lightningChannels.slice(),
