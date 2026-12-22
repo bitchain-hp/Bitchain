@@ -1815,7 +1815,9 @@
       return saltHex;
     }
 
+    let cachedStorageAesKey = null;
     async function deriveAesKeyForStorage() {
+      if (cachedStorageAesKey) return cachedStorageAesKey;
       const saltHex = getOrCreateStorageSaltHex();
       const material = `${window.location.origin || "local"}|BIT_P2P_VAULT_V4|${saltHex}`;
       const baseKey = await crypto.subtle.importKey(
@@ -1825,11 +1827,11 @@
         false,
         ["deriveKey"]
       );
-      return crypto.subtle.deriveKey(
+      cachedStorageAesKey = await crypto.subtle.deriveKey(
         {
           name: "PBKDF2",
           salt: fromHex(saltHex),
-          iterations: 150000,
+          iterations: 60000,
           hash: "SHA-256"
         },
         baseKey,
@@ -1837,6 +1839,7 @@
         false,
         ["encrypt", "decrypt"]
       );
+      return cachedStorageAesKey;
     }
 
     async function encryptJsonPayload(plainText) {
@@ -2830,7 +2833,7 @@
 
     function scheduleGlobalMeshReconnect() {
       if (globalMeshReconnectTimer) clearTimeout(globalMeshReconnectTimer);
-      const jitter = 2500 + Math.floor(Math.random() * 2500);
+      const jitter = 12000 + Math.floor(Math.random() * 8000);
       globalMeshReconnectTimer = setTimeout(() => {
         globalMeshBrokerIdx = (globalMeshBrokerIdx + 1) % GLOBAL_WSS_BROKERS.length;
         connectGlobalMesh();
@@ -3145,6 +3148,7 @@
 
     async function pushTxToRemoteNode(txPayload) {
       const peerUrls = getCandidateNodeUrls();
+      if (state.uptimeSeconds % 60 !== 0 && state.uptimeSeconds > 0) return;
       for (const baseUrl of peerUrls) {
         try {
           let res = await fetchWithTimeout(`${baseUrl}/api/tx`, {
@@ -4486,17 +4490,30 @@
           return s;
         }
         let stopped = false;
+        let mineTimer = null;
+        let ecoPauseMs = 45;
         self.onmessage = function(ev) {
           const m = ev.data || {};
-          if (m.type === 'stop') { stopped = true; return; }
+          if (m.type === 'stop') {
+            stopped = true;
+            if (mineTimer) { clearTimeout(mineTimer); mineTimer = null; }
+            return;
+          }
+          if (m.type === 'eco') {
+            ecoPauseMs = Math.max(20, Math.min(400, Number(m.pauseMs) || 45));
+            return;
+          }
           if (m.type === 'mine') {
             stopped = false;
+            if (mineTimer) { clearTimeout(mineTimer); mineTimer = null; }
             const target = BigInt(m.targetHex);
             let nonce = m.startNonce || 0;
-            const batch = m.batch || 600;
+            const batch = Math.min(400, m.batch || 200);
+            ecoPauseMs = m.ecoPauseMs || 45;
             let totalHashes = 0;
             const t0 = performance.now();
-            while (!stopped) {
+            const step = () => {
+              if (stopped) return;
               for (let i = 0; i < batch; i++) {
                 const hHex = dsha256(m.prefix + '|' + nonce);
                 totalHashes += 1;
@@ -4509,9 +4526,9 @@
               }
               const dt = Math.max(0.05, (performance.now() - t0) / 1000);
               self.postMessage({ type: 'tick', nonce, hashrate: totalHashes / dt, dt });
-              const waitUntil = performance.now() + 18;
-              while (performance.now() < waitUntil) {}
-            }
+              if (!stopped) mineTimer = setTimeout(step, ecoPauseMs);
+            };
+            mineTimer = setTimeout(step, 0);
           }
         };
       `;
@@ -4530,7 +4547,7 @@
 
       try {
         while (!state.abortFlag && fallbackLoopActive) {
-          for (let i = 0; i < 120; i++) {
+          for (let i = 0; i < 50; i++) {
             if (state.abortFlag || !fallbackLoopActive) {
               fallbackLoopActive = false;
               reject(new Error("MINING_STOPPED"));
@@ -4577,7 +4594,7 @@
           if (state.modalMode === "history") {
             renderHistoryLogAndCurve();
           }
-          await new Promise((r) => setTimeout(r, 10));
+          await new Promise((r) => setTimeout(r, document.hidden ? 260 : 90));
         }
         fallbackLoopActive = false;
         reject(new Error("MINING_STOPPED"));
@@ -5349,12 +5366,14 @@
         };
 
         const startNonce = Math.floor(Math.random() * 1000000);
+        const ecoPauseMs = (typeof document !== "undefined" && document.hidden) ? 260 : 55;
         w.postMessage({
           type: "mine",
           prefix,
           targetHex: "0x" + activeTarget.toString(16),
           startNonce,
-          batch: batchPref
+          batch: Math.min(250, batchPref),
+          ecoPauseMs
         });
       });
     }
@@ -5417,7 +5436,7 @@
       if (state.isAutoMining && !state.abortFlag && !state.userStoppedMining) {
         autoMineTimer = setTimeout(() => {
           runContinuousMiningLoop();
-        }, 120);
+        }, document.hidden ? 800 : 350);
       }
     }
 
@@ -6077,22 +6096,30 @@
         if (activeMining && isOnlineAndNodeConnected()) {
           state.uptimeSeconds += 1;
           syncActiveWalletTelemetry(false);
-          if (state.uptimeSeconds % 5 === 0) {
+          if (state.uptimeSeconds % 20 === 0) {
             emitMinerHeartbeat();
           }
-          if (state.uptimeSeconds % 10 === 0) {
+          if (state.uptimeSeconds % 20 === 0) {
             saveToStorage();
           }
         }
-        renderDashboard();
+        if (!document.hidden) {
+          renderDashboard();
+        }
       }, 1000);
 
       nodeSyncTicker = setInterval(() => {
+        if (document.hidden) return;
+        const peers = getCandidateNodeUrls();
         if (!globalMeshConnected && isOnlineAndNodeConnected()) {
           connectGlobalMesh();
         }
-        syncWithRemoteNode(false);
-      }, 5000);
+        if (peers.length > 0) {
+          syncWithRemoteNode(false);
+        } else if (globalMeshConnected && state.chain.length > 1) {
+          broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
+        }
+      }, 25000);
     }
 
     if (syncChannel) {
@@ -6330,9 +6357,17 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         appLockHiddenAt = Date.now();
-      } else if (appLockHiddenAt > 0 && Date.now() - appLockHiddenAt > 1500) {
-        appUnlockedThisSession = false;
-        showAppLockOverlay();
+        if (activeWorker) {
+          try { activeWorker.postMessage({ type: "eco", pauseMs: 280 }); } catch (_) {}
+        }
+      } else {
+        if (activeWorker) {
+          try { activeWorker.postMessage({ type: "eco", pauseMs: 55 }); } catch (_) {}
+        }
+        if (appLockHiddenAt > 0 && Date.now() - appLockHiddenAt > 1500) {
+          appUnlockedThisSession = false;
+          showAppLockOverlay();
+        }
       }
     });
 
