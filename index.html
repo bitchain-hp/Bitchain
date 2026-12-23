@@ -2075,11 +2075,11 @@ module.exports = QRCode;
 
             <div class="w-full grid grid-cols-2 gap-1.5">
               <div>
-                <label for="inpAcceptAmount" class="block text-[9px] mono text-slate-400 mb-0.5">Request Amount (BIT)</label>
+                <label id="lblAcceptRequestAmount" for="inpAcceptAmount" class="block text-[9px] mono text-slate-400 mb-0.5">Request Amount (BIT)</label>
                 <input id="inpAcceptAmount" type="text" inputmode="decimal" placeholder="Optional" oninput="renderAcceptBarcode()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2 py-1.5 mono text-[10px] text-white focus:outline-none" />
               </div>
               <div>
-                <label class="block text-[9px] mono text-slate-400 mb-0.5">QRIS Payload</label>
+                <label id="lblAcceptQrisPayload" class="block text-[9px] mono text-slate-400 mb-0.5">QRIS Payload</label>
                 <button id="btnCopyQrisPayload" type="button" onclick="copyTextValue(getAcceptQrisPayload(), 'btnCopyQrisPayload')" class="w-full py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 mono text-[10px] font-bold text-sky-300 truncate">
                   Copy QRIS
                 </button>
@@ -2088,7 +2088,7 @@ module.exports = QRCode;
           </div>
 
           <div class="panel-dark rounded-xl p-2.5 space-y-1">
-            <label id="lblAcceptAddress" for="inpAcceptAddress" class="block text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+            <label id="lblYourWalletAddress" for="inpAcceptAddress" class="block text-[10px] font-bold uppercase tracking-wider text-emerald-300">
               Your Wallet Address
             </label>
             <div class="flex items-center gap-1.5">
@@ -7404,6 +7404,7 @@ module.exports = QRCode;
 
     function openHistoryModal() {
       stopBarcodeScanner();
+      state.modalMode = "history";
       clearModalFeedback();
       const t = getStrings(state.lang);
       state.modalMode = "history";
@@ -7591,14 +7592,99 @@ module.exports = QRCode;
       }
     }
 
+    // Re-apply the selected language to whichever modal/window is currently visible.
+    // Previously setLanguage refreshed the dashboard and Settings only, leaving labels
+    // in Accept, Send, Wallet, History and Security windows in the previous language.
+    function syncActiveModalLanguage() {
+      const t = getStrings(state.lang);
+      const mode = state.modalMode;
+      if (mode === "settings") {
+        syncSettingsModalTexts();
+        setSettingsFeedback(`${LANG_BADGES[state.lang] || state.lang.toUpperCase()} active`, false);
+        return;
+      }
+      if (mode === "accept") {
+        const extra = {
+          en: ["Request Amount (BIT)", "QRIS Payload", "Copy QRIS", "YOUR WALLET ADDRESS"],
+          id: ["Jumlah Permintaan (BIT)", "Data QRIS", "Salin QRIS", "ALAMAT DOMPET ANDA"],
+          es: ["Importe solicitado (BIT)", "Contenido QRIS", "Copiar QRIS", "DIRECCIÓN DE TU BILLETERA"],
+          zh: ["请求金额 (BIT)", "QRIS 内容", "复制 QRIS", "您的钱包地址"],
+          ar: ["المبلغ المطلوب (BIT)", "بيانات QRIS", "نسخ QRIS", "عنوان محفظتك"]
+        }[state.lang] || ["Request Amount (BIT)", "QRIS Payload", "Copy QRIS", "YOUR WALLET ADDRESS"];
+        setTextSafe("modalTitle", t.modalAcceptTitle);
+        setTextSafe("btnCloseAccept", t.doneBtn);
+        setTextSafe("lblAcceptRequestAmount", extra[0]);
+        setTextSafe("lblAcceptQrisPayload", extra[1]);
+        setTextSafe("btnCopyQris", extra[2]);
+        setTextSafe("lblYourWalletAddress", extra[3]);
+        setTextSafe("btnCopyAcceptAddress", t.copy);
+        return;
+      }
+      if (mode === "send") {
+        setTextSafe("modalTitle", t.modalSendTitle);
+        setTextSafe("lblSendRecipient", t.sendRecipientLbl);
+        setTextSafe("lblSendAmount", t.sendAmountLbl);
+        setTextSafe("lblSendFee", t.sendFeeLbl);
+        setTextSafe("lblAvailableToSend", t.availableLbl);
+        setTextSafe("btnSubmitSendTx", t.submitSendBtn);
+        setTextSafe("btnToggleQrScan", t.scanQrBtn || (state.lang === "id" ? "Pindai QR / Barcode" : "Scan QR / Barcode"));
+        return;
+      }
+      if (mode === "wallet" || mode === "auth") {
+        setTextSafe("modalTitle", mode === "auth" ? t.modalAuthTitle : t.modalWalletTitle);
+        setTextSafe("txtModalWelcomeDesc", t.welcomeDesc);
+        setTextSafe("btnOpenCreateView", t.createBtn);
+        setTextSafe("btnOpenSignInView", t.signInBtn);
+        setTextSafe("btnContinueDashModal", t.continueBtn);
+        setTextSafe("btnBackCreateToWelcome", t.backBtn);
+        setTextSafe("btnBackSignInToWelcome", t.backBtn);
+        setTextSafe("btnRegen12Words", t.new12Btn);
+        setTextSafe("btnFillSample12", t.sample12Btn);
+        setTextSafe("lblGeneratedPhrase", t.genPhraseLbl);
+        setTextSafe("txtSavePhraseHint", t.savePhraseHint);
+        setTextSafe("btnVerifyCreatedWallet", t.verifyCreateBtn);
+        setTextSafe("lblPaste12Words", t.paste12Lbl);
+        setTextSafe("btnExportBackupJson", t.exportJsonBtn);
+        setTextSafe("btnImportBackupJson", t.importJsonBtn);
+        setTextSafe("btnVerifySignInPhrase", t.verifySignInBtn);
+        setTextSafe("lblAuthSecurityBadge", t.authSecurityBadge);
+        setTextSafe("lblAuthPin", t.authPinLbl);
+        setTextSafe("lblAuthPinConfirm", t.authPinConfirmLbl);
+        setTextSafe("txtFingerprintBtn", t.authFingerprintBtn);
+        setTextSafe("btnSubmitAuthGate", t.authSubmitBtn);
+        setTextSafe("btnCancelAuthGate", t.continueBtn);
+        setTextSafe("txtWalletDetailsHint", t.walletDetailsHint);
+        setTextSafe("lblDetailPhrase", t.detailPhraseLbl);
+        setTextSafe("lblDetailPrivKey", t.detailPrivKeyLbl);
+        setTextSafe("lblDetailAddress", t.detailAddressLbl);
+        setTextSafe("btnSwitchWalletFromDetails", t.switchWalletBtn);
+        setTextSafe("btnCloseWalletDetails", t.doneBtn);
+        setTextSafe("btnCopyDetailPhrase", t.copy);
+        setTextSafe("btnCopyDetailPrivKey", t.copy);
+        setTextSafe("btnCopyDetailAddress", t.copy);
+        setTextSafe("btnSmallCopyPhrase", t.copy);
+        const phrase = document.getElementById("taSignInPhrase");
+        if (phrase) phrase.placeholder = t.paste12Ph;
+        return;
+      }
+      if (mode === "history") {
+        setTextSafe("modalTitle", t.modalHistoryTitle);
+        setTextSafe("lblHistMinted", t.histMinted);
+        setTextSafe("valHistCapLabel", t.histCapLabel);
+        setTextSafe("lblHistHeight", t.histHeight);
+        setTextSafe("btnCloseHistory", t.doneBtn || t.closeBtn);
+        return;
+      }
+      if (mode === "about") {
+        openAboutCoinModal();
+      }
+    }
+
     function setLanguage(langCode) {
       state.lang = SUPPORTED_LANGS.includes(langCode) ? langCode : "en";
       saveToStorage();
       renderDashboard();
-      if (state.modalMode === "settings") {
-        syncSettingsModalTexts();
-        setSettingsFeedback(`${LANG_BADGES[state.lang] || state.lang.toUpperCase()} active`, false);
-      }
+      syncActiveModalLanguage();
     }
 
     function copyTextValue(text, btnId, inputId) {
@@ -8117,6 +8203,20 @@ module.exports = QRCode;
     (async function initApp() {
       showAppLockOverlay();
       await runStartupSyncSequence();
+      // v7.4: make English the initial default for existing installations once.
+      // After this migration, the user's explicit language selection is preserved.
+      const ENGLISH_DEFAULT_MIGRATION_KEY = "BIT_MINER_V74_ENGLISH_DEFAULT_APPLIED";
+      try {
+        if (localStorage.getItem(ENGLISH_DEFAULT_MIGRATION_KEY) !== "1") {
+          state.lang = "en";
+          await saveToStorage();
+          localStorage.setItem(ENGLISH_DEFAULT_MIGRATION_KEY, "1");
+          renderDashboard();
+        }
+      } catch (_) {
+        state.lang = "en";
+        renderDashboard();
+      }
       const fastest = await fetchFastestNodeChainData(getCandidateNodeUrls());
       if (fastest && fastest.data) {
         setActivePermanentNode(fastest.baseUrl);
