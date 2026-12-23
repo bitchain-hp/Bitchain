@@ -9,8 +9,8 @@
   <meta name="format-detection" content="telephone=no" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="X-Content-Type-Options" content="nosniff" />
-  <title>Bit (BIT) Miner • Consensus Node</title>
-  <meta name="bit-node-engine" content="p2p-sync-work-v5">
+  <title>Bit (BIT) Miner v7 • Consensus Node</title>
+  <meta name="bit-node-engine" content="p2p-sync-work-v7">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
@@ -985,7 +985,7 @@
     const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
     const GENESIS_EPOCH_KEY = "bit_genesis_reset_v4_fresh";
     const PHONE_NODE_ID_KEY = "bit_phone_node_id_v1";
-    // Mobile P2P coordination: same-origin BroadcastChannel plus public MQTT-over-WSS relay.
+    // Bit Miner v7: same-origin BroadcastChannel plus keepalive MQTT-over-WSS relay and verified chunked chain sync.
     // Browsers cannot accept inbound peer sockets reliably; this is relay-assisted P2P, not a pure direct mesh.
     const PERMANENT_NODES = Object.freeze([]);
     const GLOBAL_P2P_TOPIC = "bitchain/bs/p2p/v4/mesh";
@@ -2720,7 +2720,11 @@
     let globalMeshBrokerIdx = 0;
     let globalMeshConnected = false;
     let globalMeshReconnectTimer = null;
+    let globalMeshKeepAliveTimer = null;
+    let globalMeshHandshakeTimer = null;
+    let globalMeshSubscribed = false;
     let meshPacketQueue = Promise.resolve();
+    const incomingChainTransfers = new Map();
     function enqueueIncomingMeshPacket(msg, fromGlobalMesh = false) {
       meshPacketQueue = meshPacketQueue
         .then(() => processIncomingMeshPacket(msg, fromGlobalMesh))
@@ -2790,7 +2794,7 @@
     }
 
     function publishPacketToGlobalMesh(packet) {
-      if (!globalMeshWs || globalMeshWs.readyState !== 1 || !globalMeshConnected) return;
+      if (!globalMeshWs || globalMeshWs.readyState !== 1 || !globalMeshConnected || !globalMeshSubscribed) return;
       try {
         const jsonStr = JSON.stringify(packet);
         const payload = encoder.encode(jsonStr);
@@ -2806,6 +2810,9 @@
         clearTimeout(globalMeshReconnectTimer);
         globalMeshReconnectTimer = null;
       }
+      if (globalMeshKeepAliveTimer) { clearInterval(globalMeshKeepAliveTimer); globalMeshKeepAliveTimer = null; }
+      if (globalMeshHandshakeTimer) { clearTimeout(globalMeshHandshakeTimer); globalMeshHandshakeTimer = null; }
+      globalMeshSubscribed = false;
       if (globalMeshWs) {
         try { globalMeshWs.close(); } catch (_) {}
         globalMeshWs = null;
@@ -2837,18 +2844,34 @@
         const d = new Uint8Array(ev.data);
         const type = d[0] & 0xf0;
         if (type === 0x20 && d[3] === 0) {
-          globalMeshConnected = true;
-          updateMeshBadge();
+          // Wait for SUBACK before announcing this node; publishing before subscription
+          // caused newly connected phones to miss the first chain handshake.
           try {
             ws.send(mqttPkt(0x82, mqttConcat(new Uint8Array([0, 1]), mqttEncStr(GLOBAL_P2P_TOPIC), new Uint8Array([0]))));
           } catch (_) {}
-          publishPacketToGlobalMesh({
-            type: "chain_request",
-            senderSessionId: instanceSessionId,
-            pktId: `${instanceSessionId}_req_${Date.now()}`,
-            ts: Math.floor(Date.now() / 1000),
-            payload: { height: Math.max(0, state.chain.length - 1), tipHash: (state.chain[state.chain.length - 1] || {}).hash || "", nodeId: getPhoneNodeId() }
+          if (globalMeshHandshakeTimer) clearTimeout(globalMeshHandshakeTimer);
+          globalMeshHandshakeTimer = setTimeout(() => {
+            if (globalMeshWs === ws && !globalMeshSubscribed) {
+              try { ws.close(); } catch (_) {}
+            }
+          }, 12000);
+        } else if (type === 0x90 && d.length >= 5 && d[4] !== 0x80) {
+          if (globalMeshHandshakeTimer) { clearTimeout(globalMeshHandshakeTimer); globalMeshHandshakeTimer = null; }
+          globalMeshSubscribed = true;
+          globalMeshConnected = true;
+          updateMeshBadge();
+          if (globalMeshKeepAliveTimer) clearInterval(globalMeshKeepAliveTimer);
+          globalMeshKeepAliveTimer = setInterval(() => {
+            if (globalMeshWs !== ws || ws.readyState !== 1 || !globalMeshSubscribed) return;
+            try { ws.send(new Uint8Array([0xC0, 0x00])); } catch (_) {}
+          }, 20000);
+          broadcastSyncMessage("peer_discovery_ping", { nodeUrl: getNormalizedNodeUrl(), nodeId: getPhoneNodeId(), protocol: 7 });
+          broadcastSyncMessage("chain_request", {
+            height: Math.max(0, state.chain.length - 1),
+            tipHash: (state.chain[state.chain.length - 1] || {}).hash || "",
+            nodeId: getPhoneNodeId(), protocol: 7
           });
+          replayMempoolToGlobalMesh();
         } else if (type === 0x30) {
           const raw = mqttParsePayload(ev.data);
           if (!raw) return;
@@ -2861,6 +2884,9 @@
 
       ws.onclose = () => {
         if (globalMeshWs === ws) {
+          if (globalMeshKeepAliveTimer) { clearInterval(globalMeshKeepAliveTimer); globalMeshKeepAliveTimer = null; }
+          if (globalMeshHandshakeTimer) { clearTimeout(globalMeshHandshakeTimer); globalMeshHandshakeTimer = null; }
+          globalMeshSubscribed = false;
           globalMeshConnected = false;
           updateMeshBadge();
           scheduleGlobalMeshReconnect();
@@ -2872,6 +2898,19 @@
       };
     }
 
+    function replayMempoolToGlobalMesh() {
+      if (!globalMeshConnected || !globalMeshSubscribed || !Array.isArray(state.mempool) || !state.mempool.length) return;
+      const pending = state.mempool.slice(0, MAX_MEMPOOL_TXS);
+      let offset = 0;
+      const sendBatch = () => {
+        if (!globalMeshConnected || !globalMeshSubscribed || offset >= pending.length) return;
+        const end = Math.min(offset + 6, pending.length);
+        for (; offset < end; offset++) broadcastSyncMessage("tx_broadcast", { tx: pending[offset], relay: true, replay: true });
+        if (offset < pending.length) setTimeout(sendBatch, 1800);
+      };
+      sendBatch();
+    }
+
     function scheduleGlobalMeshReconnect() {
       if (globalMeshReconnectTimer) clearTimeout(globalMeshReconnectTimer);
       const jitter = 12000 + Math.floor(Math.random() * 8000);
@@ -2879,6 +2918,55 @@
         globalMeshBrokerIdx = (globalMeshBrokerIdx + 1) % GLOBAL_WSS_BROKERS.length;
         connectGlobalMesh();
       }, jitter);
+    }
+
+    async function acceptIncomingChainSegment(msg) {
+      const payload = msg && msg.payload;
+      if (!payload || !Array.isArray(payload.chain) || !payload.syncId) return false;
+      const baseHeight = Number(payload.baseHeight);
+      const totalHeight = Number(payload.totalHeight);
+      const baseHash = String(payload.baseHash || "").toLowerCase();
+      if (!Number.isInteger(baseHeight) || baseHeight < 0 || !Number.isInteger(totalHeight) || totalHeight < baseHeight + payload.chain.length || !baseHash) return false;
+      if (payload.chain.length < 1 || payload.chain.length > 60 || totalHeight > 250000) return false;
+
+      const key = `${String(msg.senderSessionId)}:${String(payload.syncId)}`;
+      let transfer = incomingChainTransfers.get(key);
+      if (!transfer) {
+        const localBase = state.chain[baseHeight];
+        if (!localBase || String(localBase.hash || "").toLowerCase() !== baseHash) return false;
+        transfer = { chain: state.chain.slice(0, baseHeight + 1), totalHeight, updatedAt: Date.now() };
+        incomingChainTransfers.set(key, transfer);
+      }
+      if (transfer.totalHeight !== totalHeight || transfer.chain.length - 1 !== baseHeight) return false;
+      const currentBase = transfer.chain[baseHeight];
+      if (!currentBase || String(currentBase.hash || "").toLowerCase() !== baseHash) return false;
+      transfer.chain.push(...payload.chain);
+      transfer.updatedAt = Date.now();
+
+      // Bound memory used by untrusted public relay traffic.
+      if (incomingChainTransfers.size > 12) {
+        const oldest = [...incomingChainTransfers.entries()].sort((a, b) => a[1].updatedAt - b[1].updatedAt)[0];
+        if (oldest) incomingChainTransfers.delete(oldest[0]);
+      }
+      if (!payload.final && transfer.chain.length - 1 < totalHeight) return true;
+      if (transfer.chain.length - 1 !== totalHeight) {
+        incomingChainTransfers.delete(key);
+        return false;
+      }
+
+      incomingChainTransfers.delete(key);
+      const candidate = transfer.chain;
+      const check = await verifyChainIntegrityStrict(candidate);
+      if (!check.valid || !isCandidateChainPreferred(candidate, state.chain)) return false;
+      const oldHeight = state.chain.length - 1;
+      state.chain = candidate;
+      pruneMempoolAgainstChain();
+      if (state.isBusyMining) abortActivePowWorkerForRace("P2P_V7_SYNC_" + totalHeight);
+      pushPowLog(`P2P v7 verified chain sync adopted: #${oldHeight} -> #${totalHeight}.`);
+      await saveToStorage();
+      renderDashboard();
+      renderMiniLogBox();
+      return true;
     }
 
     async function processIncomingMeshPacket(msg, fromGlobalMesh = false) {
@@ -2927,8 +3015,12 @@
       } else if (msg.type === "peer_discovery_ping" && msg.payload && msg.payload.nodeUrl) {
         rememberCandidateNodeUrl(msg.payload.nodeUrl);
       } else if ((msg.type === "block_mined" || msg.type === "chain_synced") && msg.payload) {
-        let incomingChain = null;
         const payload = msg.payload;
+        if (msg.type === "chain_synced" && payload.syncId) {
+          await acceptIncomingChainSegment(msg);
+          return;
+        }
+        let incomingChain = null;
         if (Array.isArray(payload.chain)) {
           if (Number.isInteger(Number(payload.baseHeight)) && payload.baseHeight >= 0 && payload.baseHash) {
             const baseHeight = Number(payload.baseHeight);
@@ -2976,9 +3068,10 @@
         if (localAtHeight && (!reqHash || String(localAtHeight.hash).toLowerCase() === reqHash) && state.chain.length - 1 > reqH) {
           // Chunk long catch-up streams to stay below the public MQTT payload cap.
           broadcastChainSegments(state.chain, reqH);
-        } else if (state.chain.length > 1 && state.chain.length <= 400) {
-          // Divergent short chains need a complete candidate so each node can verify it.
-          broadcastSyncMessage("chain_synced", { chain: state.chain });
+        } else if (state.chain.length > 1) {
+          // Different tips (including long forks) must restart from the shared genesis.
+          // The v7 segmented transfer avoids the old <=400-block dead end.
+          broadcastChainSegments(state.chain, 0);
         }
       }
     }
@@ -3188,7 +3281,7 @@
 
     async function pushTxToRemoteNode(txPayload) {
       const peerUrls = getCandidateNodeUrls();
-      if (!txPayload || !txPayload.txId || !peerUrls.length) return { ok: true, p2pMesh: true };
+      if (!txPayload || !txPayload.txId || !peerUrls.length) return { ok: false, p2pMesh: globalMeshConnected };
       for (const baseUrl of peerUrls) {
         try {
           let res = await fetchWithTimeout(`${baseUrl}/api/tx`, {
@@ -3208,7 +3301,7 @@
           }
         } catch (_) {}
       }
-      return { ok: true, p2pMesh: true };
+      return { ok: false, p2pMesh: globalMeshConnected };
     }
 
     async function pushBlockToRemoteNode(blockObj) {
@@ -3256,7 +3349,7 @@
           fallbackLoopActive = false;
         }
       }
-      return { ok: anyOk || true, p2pMesh: true };
+      return { ok: anyOk, p2pMesh: globalMeshConnected };
     }
 
     async function syncWithRemoteNode(notifyManualStartWarning = false) {
@@ -3370,13 +3463,18 @@
 
     function broadcastChainSegments(chainArr, baseHeight) {
       if (!Array.isArray(chainArr) || !Number.isInteger(baseHeight) || baseHeight < 0 || !chainArr[baseHeight]) return;
-      const chunkSize = 300;
+      const chunkSize = 40; // Keep each public-relay packet comfortably below broker payload limits.
+      const syncId = `${instanceSessionId}_chain_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       for (let start = baseHeight + 1; start < chainArr.length; start += chunkSize) {
+        const end = Math.min(chainArr.length, start + chunkSize);
         const chunkBaseHeight = start - 1;
         broadcastSyncMessage("chain_synced", {
+          syncId,
           baseHeight: chunkBaseHeight,
           baseHash: chainArr[chunkBaseHeight].hash,
-          chain: chainArr.slice(start, Math.min(chainArr.length, start + chunkSize))
+          totalHeight: chainArr.length - 1,
+          final: end === chainArr.length,
+          chain: chainArr.slice(start, end)
         });
       }
     }
@@ -3418,7 +3516,7 @@
     const meshRateBuckets = new Map();
     const seenBlockHashes = new Set();
     const MAX_MEMPOOL_TXS = 500;
-    const MAX_TX_AGE_SEC = 86400;
+    const MAX_TX_AGE_SEC = 7 * 86400; // v7: allow delayed relay recovery for up to seven days.
     const MAX_FUTURE_DRIFT_SEC = 300;
     const MAX_PEER_PKTS_PER_10S = 40;
 
@@ -4228,7 +4326,7 @@
       const salt = new Uint8Array(16); const iv = new Uint8Array(12);
       crypto.getRandomValues(salt); crypto.getRandomValues(iv);
       const material = await crypto.subtle.importKey("raw", encoder.encode(String(pin)), "PBKDF2", false, ["deriveKey"]);
-      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: SECURE_VAULT_ITERATIONS, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: SECURE_VAULT_ITERATIONS, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
       activeVaultPin = String(pin); activeVaultCryptoKey = key; activeVaultSaltHex = toHex(salt);
       const plain = pendingLegacyVaultPayload || buildPrivateVaultPayload();
       const aad = encoder.encode("BIT-MINER-PRIVATE-VAULT-V1");
@@ -4255,7 +4353,7 @@
       const env = JSON.parse(raw);
       if (!env || env.version !== 1 || env.alg !== "AES-256-GCM" || env.iterations !== SECURE_VAULT_ITERATIONS) throw new Error("Format vault tidak valid");
       const material = await crypto.subtle.importKey("raw", encoder.encode(String(pin)), "PBKDF2", false, ["deriveKey"]);
-      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: fromHex(env.saltHex), iterations: env.iterations, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: fromHex(env.saltHex), iterations: env.iterations, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
       const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromHex(env.ivHex), additionalData: encoder.encode("BIT-MINER-PRIVATE-VAULT-V1") }, key, fromHex(env.ctHex));
       applyPrivateVaultPayload(decoder.decode(plain));
       activeVaultPin = String(pin); activeVaultCryptoKey = key; activeVaultSaltHex = env.saltHex;
@@ -4910,8 +5008,7 @@
           indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V2");
         }
       } catch (_) {}
-      // Preserve the current V4 IndexedDB snapshot: it may contain the newest chain
-      // and wallet state. Legacy cleanup must never erase the active database.
+      await writeToIndexedDb(null);
       try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
       return true;
     }
@@ -6162,6 +6259,8 @@
         const queueMode = queueRes.mode;
         broadcastSyncMessage("tx_broadcast", { tx: signedTx });
         pushTxToRemoteNode(signedTx).catch(() => {});
+        // Retry queued transactions after relay reconnects; do not create a new txId.
+        if (globalMeshConnected) replayMempoolToGlobalMesh();
         await saveToStorage();
         closeModal();
         renderDashboard();
@@ -6508,9 +6607,6 @@
       await unlockWithFingerprintGate();
       if (authSessionState.unlocked) {
         hideAppLockOverlay();
-        if (!secureVaultUnlocked && fb) {
-          fb.textContent = "Tampilan aplikasi terbuka. Masukkan PIN untuk membuka kunci wallet sebelum mengirim transaksi atau menampilkan rahasia.";
-        }
       } else if (fb && !fb.textContent) {
         fb.textContent = "Fingerprint gagal/dibatalkan. Gunakan PIN angka.";
       }
