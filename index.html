@@ -9,10 +9,11 @@
   <meta name="format-detection" content="telephone=no" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="X-Content-Type-Options" content="nosniff" />
-  <title>Bit (BIT) Miner v7 • Consensus Node</title>
-  <meta name="bit-node-engine" content="p2p-sync-work-v7">
+  <title>Bit (BIT) Miner v7.1 • Flash Network</title>
+  <meta name="bit-node-engine" content="p2p-sync-work-v7.1-flash-priority-qr">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap');
 
@@ -172,7 +173,8 @@
       transition: width 0.35s ease;
     }
   </style>
-</head>
+<!-- v7.1: Flash capability-first routing + standards-compliant QR encode/decode. Off-chain settlement remains gated on a verified BIT-FLASH/1 channel implementation. -->
+  </head>
 <body class="flex items-center justify-center p-2 sm:p-4">
 
   <!-- MAIN NO-SCROLL SINGLE CARD CONTAINER -->
@@ -718,7 +720,7 @@
               Recipient Address (bit...)
             </label>
             <button id="btnToggleQrScan" type="button" onclick="toggleBarcodeScanner()" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-[10px] font-extrabold text-sky-300">
-              Scan QR / Barcode
+              Scan QR • Flash Network
             </button>
           </div>
 
@@ -736,12 +738,14 @@
             <video id="qrScanVideo" playsinline autoplay muted class="w-full h-60 object-cover rounded-lg bg-black border border-slate-800"></video>
             <canvas id="qrScanCanvas" class="hidden"></canvas>
             <div class="flex items-center gap-1.5">
-              <input id="inpQrPayloadManual" type="text" placeholder="Paste QRIS / BIT_QRIS|bit...|amount" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2 py-1.5 mono text-[10px] text-amber-200 focus:outline-none" />
+              <input id="inpQrPayloadManual" type="text" placeholder="Paste BIT_QRIS|bit...|amount or bit://pay?..." class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2 py-1.5 mono text-[10px] text-amber-200 focus:outline-none" />
               <button type="button" onclick="applyBarcodePayloadToSend(document.getElementById('inpQrPayloadManual').value)" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-300 shrink-0">
                 Apply
               </button>
             </div>
           </div>
+
+          <div id="flashRouteStatus" class="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] mono text-amber-200">⚡ FLASH NETWORK PRIORITY • Checking channel availability when sending</div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -766,7 +770,7 @@
         </div>
 
         <button id="btnSubmitSendTx" type="button" onclick="executeSendTransaction()" class="amber-cta w-full py-3 rounded-xl text-xs sm:text-sm font-extrabold shrink-0">
-          Broadcast & Mine Tx
+          ⚡ Send via Flash Network
         </button>
       </div>
 
@@ -780,7 +784,7 @@
             </div>
 
             <div class="bg-white p-2.5 rounded-xl border border-slate-300 shadow">
-              <canvas id="canvasAcceptBarcode" width="144" height="144" class="block w-[144px] h-[144px]"></canvas>
+              <canvas id="canvasAcceptBarcode" width="256" height="256" class="block w-[192px] h-[192px]"></canvas>
             </div>
 
             <div class="w-full grid grid-cols-2 gap-1.5">
@@ -1143,7 +1147,7 @@
         sendAmountLbl: "Amount (BIT)",
         sendFeeLbl: "Gas (Auto • 0.000000.. BIT)",
         availableLbl: "Available:",
-        submitSendBtn: "Broadcast & Mine Tx",
+        submitSendBtn: "⚡ Send via Flash Network",
         walletDetailsTitle: "Wallet Credentials & Keys",
         walletDetailsHint: "Keep your 12-Word Passphrase and Private Key strictly private and backed up safely. Share only your Wallet Address (bit...) to receive BIT.",
         detailPhraseLbl: "12-Word Passphrase",
@@ -3865,58 +3869,34 @@
       return amtRaw ? `BIT_QRIS|${addr}|${amtRaw}` : `BIT_QRIS|${addr}`;
     }
 
+    let acceptQrRenderToken = 0;
     function renderAcceptBarcode() {
       const canvas = document.getElementById("canvasAcceptBarcode");
       if (!canvas) return;
+      const token = ++acceptQrRenderToken;
+      const payload = getAcceptQrisPayload();
       const ctx = canvas.getContext("2d");
-      const size = canvas.width || 144;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, size, size);
-
-      const payload = getAcceptQrisPayload() || "BIT_QRIS|bs:not-connected";
-      const grid = 25;
-      const cell = Math.floor((size - 16) / grid);
-      const offset = Math.floor((size - cell * grid) / 2);
-
-      const drawFinder = (gx, gy) => {
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(offset + gx * cell, offset + gy * cell, cell * 7, cell * 7);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(offset + (gx + 1) * cell, offset + (gy + 1) * cell, cell * 5, cell * 5);
-        ctx.fillStyle = "#5b21b6";
-        ctx.fillRect(offset + (gx + 2) * cell, offset + (gy + 2) * cell, cell * 3, cell * 3);
-      };
-
-      const isFinderCell = (r, c) =>
-        (r < 7 && c < 7) ||
-        (r < 7 && c >= grid - 7) ||
-        (r >= grid - 7 && c < 7);
-
-      const bits = [];
-      for (let i = 0; i < payload.length; i++) {
-        const code = payload.charCodeAt(i);
-        for (let b = 7; b >= 0; b--) {
-          bits.push((code >> b) & 1);
-        }
+      if (!payload) {
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#b91c1c"; ctx.font = "10px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("Create / unlock wallet", canvas.width / 2, canvas.height / 2);
+        return;
       }
-      if (!bits.length) bits.push(1, 0, 1, 1);
-
-      let bitIdx = 0;
-      for (let r = 0; r < grid; r++) {
-        for (let c = 0; c < grid; c++) {
-          if (isFinderCell(r, c)) continue;
-          const mix = bits[bitIdx % bits.length] ^ ((r * 7 + c * 13 + bitIdx) % 2);
-          bitIdx += 1;
-          if (mix) {
-            ctx.fillStyle = "#090d16";
-            ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
-          }
-        }
+      if (typeof QRCode === "undefined" || typeof QRCode.toCanvas !== "function") {
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#b91c1c"; ctx.font = "10px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("QR library unavailable", canvas.width / 2, canvas.height / 2);
+        return;
       }
-
-      drawFinder(0, 0);
-      drawFinder(grid - 7, 0);
-      drawFinder(0, grid - 7);
+      QRCode.toCanvas(canvas, payload, { width: 256, margin: 2, errorCorrectionLevel: "M", color: { dark: "#090d16", light: "#ffffff" } }, (err) => {
+        if (token !== acceptQrRenderToken) return;
+        if (err) {
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#b91c1c"; ctx.font = "10px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("QR generation failed", canvas.width / 2, canvas.height / 2);
+          console.error("BIT receive QR generation failed", err);
+        }
+      });
     }
 
     async function openAcceptModal() {
@@ -3937,31 +3917,47 @@
 
     function applyBarcodePayloadToSend(rawPayload) {
       const raw = String(rawPayload || "").trim();
-      if (!raw) return;
-      let addrPart = raw;
+      if (!raw) { setQrScanStatus("Empty QR payload", true); return; }
+      let addrPart = "";
       let amtPart = "";
+      try {
+        if (/^bit:\/\/pay\?/i.test(raw)) {
+          const u = new URL(raw);
+          addrPart = u.searchParams.get("address") || u.searchParams.get("to") || "";
+          amtPart = u.searchParams.get("amount") || "";
+        } else if (/^BIT_QRIS\|/i.test(raw)) {
+          const parts = raw.split("|");
+          addrPart = String(parts[1] || "").trim();
+          amtPart = String(parts[2] || "").trim();
+        } else {
+          const matchAddr = raw.match(/(?:bit[0-9a-f]{38}|bs:[0-9a-f]{38})/i);
+          if (matchAddr) addrPart = matchAddr[0];
+          const matchAmt = raw.match(/(?:amount|amt)=([0-9]+(?:\.[0-9]{1,8})?)/i);
+          if (matchAmt) amtPart = matchAmt[1];
+          if (!addrPart && /^(?:bit|bs):/i.test(raw)) addrPart = raw;
+        }
+      } catch (_) { setQrScanStatus("Invalid payment QR", true); return; }
 
-      if (raw.toUpperCase().startsWith("BIT_QRIS|")) {
-        const parts = raw.split("|");
-        addrPart = String(parts[1] || "").trim();
-        amtPart = String(parts[2] || "").trim();
-      } else {
-        const matchAddr = raw.match(/(?:bit|bs:)[0-9a-fA-F]{38}/i);
-        if (matchAddr) addrPart = matchAddr[0];
-        const matchAmt = raw.match(/(?:amount|amt)=([0-9]+(?:\.[0-9]{1,8})?)/i);
-        if (matchAmt) amtPart = matchAmt[1];
+      addrPart = String(addrPart || "").trim().toLowerCase();
+      if (!addrPart || !/^(?:bit[0-9a-f]{38}|bs:[0-9a-f]{38})$/i.test(addrPart)) {
+        setQrScanStatus("QR has no valid BIT address", true);
+        setToast("QR tidak berisi alamat BIT yang valid", true);
+        return;
       }
-
+      if (amtPart && (!/^[0-9]+(?:\.[0-9]{1,8})?$/.test(amtPart) || Number(amtPart) <= 0)) {
+        setQrScanStatus("Invalid amount in QR", true);
+        setToast("Jumlah pada QR tidak valid", true);
+        return;
+      }
       const toInp = document.getElementById("inpSendTo");
-      if (toInp && addrPart) {
-        toInp.value = addrPart.toLowerCase();
-      }
+      if (toInp) toInp.value = addrPart;
       const amtInp = document.getElementById("inpSendAmount");
-      if (amtInp && amtPart) {
-        amtInp.value = amtPart;
-      }
+      if (amtInp && amtPart) amtInp.value = amtPart;
+      const manual = document.getElementById("inpQrPayloadManual");
+      if (manual) manual.value = raw;
       stopBarcodeScanner();
-      setToast(`QR/Barcode applied: ${addrPart.slice(0, 14)}...`, false);
+      setQrScanStatus("BIT payment request loaded", false);
+      setToast(`Alamat BIT berhasil dipindai: ${addrPart.slice(0, 14)}...`, false);
     }
 
     function setQrScanStatus(msg, isErr = false) {
@@ -4257,8 +4253,10 @@
           qrScanRafId = requestAnimationFrame(scanFrame);
         };
         qrScanRafId = requestAnimationFrame(scanFrame);
-      } catch (_) {
-        setQrScanStatus("Camera blocked; upload QR or paste", true);
+      } catch (err) {
+        stopBarcodeScanner();
+        const reason = err && err.name === "NotAllowedError" ? "Camera permission denied; upload QR or paste" : "Camera unavailable; upload QR or paste";
+        setQrScanStatus(reason, true);
       }
     }
 
@@ -6187,12 +6185,29 @@
       document.getElementById("modalBackdrop").classList.remove("hidden");
     }
 
+    // === FLASH NETWORK (BIT LAYER-2) PRIORITY ROUTER ===
+    // A peer is eligible only when it advertises the explicit BIT-FLASH/1 channel API.
+    // This client deliberately refuses to claim off-chain settlement until a compatible
+    // channel implementation returns a verifiable settlement receipt.
+    async function attemptFlashNetworkPayment(signedTx) {
+      const peers = getCandidateNodeUrls();
+      if (!peers.length) return { ok: false, reason: "No reachable Flash peers" };
+      for (const baseUrl of peers) {
+        const infoRes = await fetchWithTimeout(`${baseUrl}/api/flash/info`, { cache: "no-store" }, 1800);
+        if (!infoRes || !infoRes.ok) continue;
+        let info;
+        try { info = await infoRes.json(); } catch (_) { continue; }
+        if (!info || info.protocol !== "BIT-FLASH/1" || info.enabled !== true || info.channelReady !== true) continue;
+        // Capability discovery only: settlement is intentionally disabled until the
+        // node protocol supplies authenticated channel state, revocation/penalty data,
+        // and a receipt verifier that is anchored to the BIT channel funding output.
+        return { ok: false, reason: "Peer advertises Flash, but secure channel settlement is not yet verified" };
+      }
+      return { ok: false, reason: "No compatible BIT-FLASH/1 channel found" };
+    }
+
     async function executeSendTransaction() {
       const t = getStrings(state.lang);
-      if (!(await ensureOnlineNodeBeforeMining())) {
-        setToast(t.miningBlockedOffline, true);
-        return;
-      }
       if (!(await ensureWalletOrPrompt())) return;
       const toAddr = document.getElementById("inpSendTo").value.trim().toLowerCase();
       const amountUnits = parseBitInputToUnits(document.getElementById("inpSendAmount").value);
@@ -6247,6 +6262,18 @@
         signatureHex: sigBundle.signatureHex,
         senderPubKeyHex: sigBundle.pubKeyHex
       });
+
+      const flashStatus = document.getElementById("flashRouteStatus");
+      if (flashStatus) flashStatus.textContent = "⚡ FLASH NETWORK PRIORITY • Checking secure payment channels…";
+      const flashResult = await attemptFlashNetworkPayment(signedTx);
+      if (flashStatus) flashStatus.textContent = flashResult.ok
+        ? "⚡ FLASH NETWORK • Payment settled"
+        : `⚡ FLASH NETWORK unavailable • Checking BIT blockchain fallback (${flashResult.reason})`;
+      if (!flashResult.ok && !(await ensureOnlineNodeBeforeMining())) {
+        if (flashStatus) flashStatus.textContent = "⚡ FLASH NETWORK unavailable • BIT node is offline; payment not sent";
+        setToast(t.miningBlockedOffline, true);
+        return;
+      }
 
       try {
         signedTx.vBytes = 140;
