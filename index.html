@@ -6593,6 +6593,8 @@ module.exports = QRCode;
       document.documentElement.lang = activeLang;
       document.documentElement.dir = activeLang === "ar" ? "rtl" : "ltr";
 
+      // Apply the selected language to every persistent overlay, including the app-lock screen.
+      syncAppLockOverlayUi();
       setTextSafe("txtAppTitle", t.appTitle);
       setTextSafe("txtValidationLabel", t.validationActive);
       setTextSafe("lblStatHashrate", t.statHashrate);
@@ -7935,16 +7937,32 @@ module.exports = QRCode;
 
     function syncAppLockOverlayUi() {
       const hasPin = Boolean(loadSavedPinHash());
+      const lang = SUPPORTED_LANGS.includes(state.lang) ? state.lang : "en";
+      const copy = {
+        en: { title: "BIT Miner App Lock", descOpen: "Enter your numeric PIN (at least 8 digits) or use Fingerprint to unlock.", descCreate: "Create a new numeric PIN (at least 8 digits) or use Fingerprint to secure the app.", pin: "Numeric PIN (Min. 8 digits)", pinPh: "At least 8 digits", confirm: "Confirm New PIN", confirmPh: "Re-enter numeric PIN", fingerprint: "👆 Unlock with Fingerprint", open: "Unlock App", create: "Save PIN & Unlock", pinInvalid: "PIN must contain 8–32 digits.", pinWrong: "Incorrect PIN.", pinMismatch: "PIN confirmation must match (8–32 digits)." },
+        id: { title: "Kunci Aplikasi Bit Miner", descOpen: "Masukkan PIN angka (minimal 8 digit) atau gunakan Fingerprint untuk membuka.", descCreate: "Buat PIN angka baru (minimal 8 digit) atau gunakan Fingerprint untuk mengunci aplikasi.", pin: "PIN Angka (Min. 8 digit)", pinPh: "Minimal 8 digit angka", confirm: "Ulangi PIN Angka Baru", confirmPh: "Ulangi PIN angka", fingerprint: "👆 Buka dengan Fingerprint", open: "Buka Aplikasi", create: "Simpan PIN & Buka", pinInvalid: "PIN harus berupa 8–32 digit angka.", pinWrong: "PIN salah.", pinMismatch: "Konfirmasi PIN harus sama (8–32 digit)." },
+        es: { title: "Bloqueo de BIT Miner", descOpen: "Introduce tu PIN numérico (mínimo 8 dígitos) o usa la huella para desbloquear.", descCreate: "Crea un PIN numérico (mínimo 8 dígitos) o usa la huella para proteger la aplicación.", pin: "PIN numérico (mín. 8 dígitos)", pinPh: "Mínimo 8 dígitos", confirm: "Confirmar nuevo PIN", confirmPh: "Vuelve a introducir el PIN", fingerprint: "👆 Desbloquear con huella", open: "Desbloquear aplicación", create: "Guardar PIN y desbloquear", pinInvalid: "El PIN debe contener entre 8 y 32 dígitos.", pinWrong: "PIN incorrecto.", pinMismatch: "La confirmación del PIN debe coincidir." },
+        zh: { title: "BIT Miner 应用锁", descOpen: "输入至少 8 位数字 PIN，或使用指纹解锁。", descCreate: "创建至少 8 位数字 PIN，或使用指纹保护应用。", pin: "数字 PIN（至少 8 位）", pinPh: "至少 8 位数字", confirm: "确认新 PIN", confirmPh: "再次输入 PIN", fingerprint: "👆 使用指纹解锁", open: "解锁应用", create: "保存 PIN 并解锁", pinInvalid: "PIN 必须为 8–32 位数字。", pinWrong: "PIN 错误。", pinMismatch: "两次输入的 PIN 必须一致。" },
+        ar: { title: "قفل تطبيق BIT Miner", descOpen: "أدخل رقم PIN (8 أرقام على الأقل) أو استخدم بصمة الإصبع لفتح التطبيق.", descCreate: "أنشئ رقم PIN جديدًا (8 أرقام على الأقل) أو استخدم البصمة لحماية التطبيق.", pin: "رقم PIN (8 أرقام على الأقل)", pinPh: "8 أرقام على الأقل", confirm: "تأكيد رقم PIN الجديد", confirmPh: "أعد إدخال PIN", fingerprint: "👆 فتح بالبصمة", open: "فتح التطبيق", create: "حفظ PIN وفتح التطبيق", pinInvalid: "يجب أن يتكون PIN من 8 إلى 32 رقمًا.", pinWrong: "رقم PIN غير صحيح.", pinMismatch: "يجب أن يتطابق تأكيد PIN." }
+      }[lang] || null;
+      const c = copy || { title: "BIT Miner App Lock", descOpen: "Enter your numeric PIN (at least 8 digits) or use Fingerprint to unlock.", descCreate: "Create a new numeric PIN (at least 8 digits) or use Fingerprint to secure the app.", pin: "Numeric PIN (Min. 8 digits)", pinPh: "At least 8 digits", confirm: "Confirm New PIN", confirmPh: "Re-enter numeric PIN", fingerprint: "👆 Unlock with Fingerprint", open: "Unlock App", create: "Save PIN & Unlock", pinInvalid: "PIN must contain 8–32 digits.", pinWrong: "Incorrect PIN.", pinMismatch: "PIN confirmation must match (8–32 digits)." };
       const confirmWrap = document.getElementById("appLockConfirmWrap");
       const desc = document.getElementById("txtAppLockDesc");
       const submitBtn = document.getElementById("btnAppLockSubmit");
+      const pinLabel = document.querySelector('label[for="inpAppLockPin"]');
+      const confirmLabel = document.querySelector('label[for="inpAppLockPinConfirm"]');
+      const pinInput = document.getElementById("inpAppLockPin");
+      const confirmInput = document.getElementById("inpAppLockPinConfirm");
+      setTextSafe("txtAppLockTitle", c.title);
+      if (desc) desc.textContent = hasPin ? c.descOpen : c.descCreate;
+      if (pinLabel) pinLabel.textContent = c.pin;
+      if (confirmLabel) confirmLabel.textContent = c.confirm;
+      if (pinInput) pinInput.placeholder = c.pinPh;
+      if (confirmInput) confirmInput.placeholder = c.confirmPh;
+      setTextSafe("btnAppLockFingerprint", c.fingerprint);
       if (confirmWrap) confirmWrap.classList.toggle("hidden", hasPin);
-      if (desc) {
-        desc.textContent = hasPin
-          ? "Masukkan PIN angka (min. 8 digit) atau gunakan Fingerprint untuk membuka."
-          : "Buat PIN angka baru (min. 8 digit) atau gunakan Fingerprint untuk mengunci aplikasi.";
-      }
-      if (submitBtn) submitBtn.textContent = hasPin ? "Buka Aplikasi" : "Simpan PIN & Buka";
+      if (submitBtn) submitBtn.textContent = hasPin ? c.open : c.create;
+      window.__bitAppLockStrings = c;
     }
 
     function showAppLockOverlay(reasonMsg = "") {
@@ -7973,7 +7991,7 @@ module.exports = QRCode;
       const conf = String(confInp ? confInp.value : "").replace(/[^0-9]/g, "");
 
       if (!/^\d{8,32}$/.test(pin)) {
-        if (fb) fb.textContent = "PIN harus berupa angka minimal 8 digit (maksimal 32).";
+        if (fb) fb.textContent = (window.__bitAppLockStrings || {}).pinInvalid || "PIN must contain 8–32 digits.";
         return;
       }
       const pinHash = await pbkdf2Hex(pin, "BIT_AUTH_PIN_LOCAL_V1", 100000, 32);
@@ -7981,12 +7999,12 @@ module.exports = QRCode;
 
       if (savedHash) {
         if (savedHash !== pinHash) {
-          if (fb) fb.textContent = "PIN salah.";
+          if (fb) fb.textContent = (window.__bitAppLockStrings || {}).pinWrong || "Incorrect PIN.";
           return;
         }
       } else {
         if (!/^\d{8,32}$/.test(conf) || pin !== conf) {
-          if (fb) fb.textContent = "Konfirmasi PIN angka harus sama (min. 8 digit).";
+          if (fb) fb.textContent = (window.__bitAppLockStrings || {}).pinMismatch || "PIN confirmation must match (8–32 digits).";
           return;
         }
         savePinHash(pinHash);
