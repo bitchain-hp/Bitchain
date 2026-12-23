@@ -10,6 +10,7 @@
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="X-Content-Type-Options" content="nosniff" />
   <title>Bit (BIT) Miner • Consensus Node</title>
+  <meta name="bit-node-engine" content="p2p-sync-work-v5">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
@@ -346,17 +347,17 @@
       </div>
       <h2 id="txtAppLockTitle" class="text-sm font-extrabold text-white tracking-tight">Kunci Aplikasi Bit Miner</h2>
       <p id="txtAppLockDesc" class="mono text-[10px] text-slate-300 mt-1 max-w-[270px]">
-        Masukkan PIN angka (min. 6 digit) atau gunakan Fingerprint untuk membuka.
+        Masukkan PIN angka (min. 8 digit) atau gunakan Fingerprint untuk membuka.
       </p>
 
       <div class="w-full max-w-[290px] panel-dark rounded-2xl p-3 mt-3 space-y-2 text-left">
         <div>
-          <label for="inpAppLockPin" class="block text-[10px] font-bold text-amber-300 mb-1">PIN Angka (Min. 6 digit)</label>
-          <input id="inpAppLockPin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Min. 6 digit angka" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+          <label for="inpAppLockPin" class="block text-[10px] font-bold text-amber-300 mb-1">PIN Angka (Min. 8 digit)</label>
+          <input id="inpAppLockPin" type="password" maxlength="32" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Min. 8 digit angka" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
         </div>
         <div id="appLockConfirmWrap" class="hidden">
           <label for="inpAppLockPinConfirm" class="block text-[10px] font-bold text-emerald-300 mb-1">Ulangi PIN Angka Baru</label>
-          <input id="inpAppLockPinConfirm" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Ulangi PIN angka" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+          <input id="inpAppLockPinConfirm" type="password" maxlength="32" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Ulangi PIN angka" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
         </div>
         <button id="btnAppLockFingerprint" type="button" onclick="unlockAppWithFingerprint()" class="action-tile w-full py-2 rounded-lg text-[11px] font-extrabold text-emerald-300 border-emerald-400/30">
           👆 Buka dengan Fingerprint
@@ -480,15 +481,15 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label id="lblAuthPin" for="inpAuthPin" class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
-                  PIN (Min 6 chars)
+                  PIN (Min 8 chars)
                 </label>
-                <input id="inpAuthPin" type="password" inputmode="numeric" pattern="[0-9]*" minlength="6" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Min 6 digits" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+                <input id="inpAuthPin" type="password" maxlength="32" inputmode="numeric" pattern="[0-9]*" minlength="8" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Min 8 digits" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
               </div>
               <div id="authPinConfirmBox">
                 <label id="lblAuthPinConfirm" for="inpAuthPinConfirm" class="block text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
                   Verify PIN
                 </label>
-                <input id="inpAuthPinConfirm" type="password" inputmode="numeric" pattern="[0-9]*" minlength="6" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Repeat digits" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
+                <input id="inpAuthPinConfirm" type="password" maxlength="32" inputmode="numeric" pattern="[0-9]*" minlength="8" autocomplete="new-password" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Repeat digits" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-white" />
               </div>
             </div>
 
@@ -984,7 +985,8 @@
     const KNOWN_NODE_CANDIDATES_KEY = "bit_p2p_peer_nodes_v2";
     const GENESIS_EPOCH_KEY = "bit_genesis_reset_v4_fresh";
     const PHONE_NODE_ID_KEY = "bit_phone_node_id_v1";
-    // Cloudflare Workers removed: mobile-native P2P node mesh (BroadcastChannel + Global WSS MQTT + optional user relay peers)
+    // Mobile P2P coordination: same-origin BroadcastChannel plus public MQTT-over-WSS relay.
+    // Browsers cannot accept inbound peer sockets reliably; this is relay-assisted P2P, not a pure direct mesh.
     const PERMANENT_NODES = Object.freeze([]);
     const GLOBAL_P2P_TOPIC = "bitchain/bs/p2p/v4/mesh";
     const GLOBAL_WSS_BROKERS = Object.freeze([
@@ -1157,7 +1159,7 @@
         authSavedPinTag: "PIN SAVED",
         authDescNew: "Set a minimum 6-character PIN or enable/use Fingerprint before accessing Create/Import Wallet.",
         authDescReturning: "Enter your PIN (min 6 characters) or use Fingerprint to unlock Create/Import Wallet.",
-        authPinLbl: "PIN (Min 6 chars)",
+        authPinLbl: "PIN (Min 8 chars)",
         authPinConfirmLbl: "Verify PIN",
         authFingerprintBtn: "Use Fingerprint",
         authSubmitBtn: "Continue to Wallet",
@@ -1279,7 +1281,7 @@
         authSavedPinTag: "PIN TERSIMPAN",
         authDescNew: "Buat PIN minimal 6 karakter atau gunakan Fingerprint sebelum membuka Buat/Impor Dompet.",
         authDescReturning: "Masukkan PIN (minimal 6 karakter) atau gunakan Fingerprint untuk membuka Buat/Impor Dompet.",
-        authPinLbl: "PIN (Min 6 karakter)",
+        authPinLbl: "PIN (Min 8 karakter)",
         authPinConfirmLbl: "Verifikasi PIN",
         authFingerprintBtn: "Gunakan Fingerprint",
         authSubmitBtn: "Lanjut ke Dompet",
@@ -2456,6 +2458,9 @@
         if (!Number.isFinite(ts) || ts < Number(prev.timestamp || 0) - 300 || ts > nowSec + 300) {
           return { valid: false, badIndex: i, reason: "invalid_block_timestamp" };
         }
+        if (!Number.isInteger(Number(curr.difficulty)) || Number(curr.difficulty) < BASE_DIFFICULTY || Number(curr.difficulty) > MAX_DIFFICULTY) {
+          return { valid: false, badIndex: i, reason: "invalid_block_difficulty" };
+        }
         const powOk = await verifyPowTargetForBlock(curr);
         if (!powOk) {
           return { valid: false, badIndex: i, reason: "invalid_pow_hash" };
@@ -2495,6 +2500,31 @@
 
     async function verifyChainIntegrity(chainArr) {
       return verifyChainIntegrityStrict(chainArr);
+    }
+
+    // Cumulative proof-of-work is the fork-choice rule. Height alone is not
+    // sufficient: a shorter chain can represent more total valid work.
+    function getChainCumulativeWork(chainArr) {
+      if (!Array.isArray(chainArr)) return 0n;
+      let total = 0n;
+      for (let i = 1; i < chainArr.length; i++) {
+        const d = Number(chainArr[i] && chainArr[i].difficulty);
+        if (!Number.isInteger(d) || d < BASE_DIFFICULTY || d > MAX_DIFFICULTY) return -1n;
+        const target = getTargetForDifficulty(d);
+        total += (MAX_TARGET_256 / (target + 1n)) + 1n;
+      }
+      return total;
+    }
+
+    function isCandidateChainPreferred(candidate, current) {
+      const candidateWork = getChainCumulativeWork(candidate);
+      const currentWork = getChainCumulativeWork(current);
+      if (candidateWork < 0n) return false;
+      if (currentWork < 0n) return true;
+      if (candidateWork !== currentWork) return candidateWork > currentWork;
+      const candidateTip = String((candidate[candidate.length - 1] || {}).hash || '').toLowerCase();
+      const currentTip = String((current[current.length - 1] || {}).hash || '').toLowerCase();
+      return candidateTip && candidateTip !== currentTip && candidateTip < currentTip;
     }
 
     async function makeGenesisBlock() {
@@ -2649,8 +2679,12 @@
         if (Array.isArray(payload.chain) && payload.chain.length > MAX_CHAIN_BLOCKS_IN_MSG) {
           return { ok: false, reason: "chain_too_long" };
         }
-        if (!Array.isArray(payload.chain) && !payload.block && !payload.resetToGenesis) {
+        // A peer must never be allowed to remotely erase another node's ledger.
+        if (!Array.isArray(payload.chain) && !payload.block) {
           return { ok: false, reason: "empty_chain_payload" };
+        }
+        if (payload.resetToGenesis === true) {
+          return { ok: false, reason: "remote_chain_reset_forbidden" };
         }
       } else if (type === "lightning_htlc") {
         const ch = payload && payload.channelTx;
@@ -2686,6 +2720,13 @@
     let globalMeshBrokerIdx = 0;
     let globalMeshConnected = false;
     let globalMeshReconnectTimer = null;
+    let meshPacketQueue = Promise.resolve();
+    function enqueueIncomingMeshPacket(msg, fromGlobalMesh = false) {
+      meshPacketQueue = meshPacketQueue
+        .then(() => processIncomingMeshPacket(msg, fromGlobalMesh))
+        .catch(() => {});
+      return meshPacketQueue;
+    }
 
     const mqttEncStr = (s) => {
       const b = encoder.encode(String(s));
@@ -2813,7 +2854,7 @@
           if (!raw) return;
           try {
             const parsed = JSON.parse(raw);
-            processIncomingMeshPacket(parsed, true).catch(() => {});
+            enqueueIncomingMeshPacket(parsed, true);
           } catch (_) {}
         }
       };
@@ -2878,67 +2919,66 @@
           if (res.accepted) {
             pruneMempoolAgainstChain();
             await saveToStorage();
+            // MQTT normally fans out to all subscribers; re-broadcast accepted txs
+            // to bridge peers that are reachable through another relay/transport.
+            broadcastSyncMessage("tx_broadcast", { tx: incomingTx, relay: true });
           }
         } catch (_) {}
       } else if (msg.type === "peer_discovery_ping" && msg.payload && msg.payload.nodeUrl) {
         rememberCandidateNodeUrl(msg.payload.nodeUrl);
       } else if ((msg.type === "block_mined" || msg.type === "chain_synced") && msg.payload) {
-        if (msg.payload.resetToGenesis) {
-          const g = await makeGenesisBlock();
-          state.chain = [g];
-          state.mempool = [];
-          pruneMempoolAgainstChain();
-          await saveToStorage();
-          renderDashboard();
-          renderMiniLogBox();
-          return;
-        }
-        const incomingChain = Array.isArray(msg.payload.chain)
-          ? msg.payload.chain
-          : (msg.payload.block ? state.chain.concat([msg.payload.block]) : null);
-        const localTip = state.chain[state.chain.length - 1] || {};
-        const incomingTip = incomingChain && incomingChain.length > 0 ? incomingChain[incomingChain.length - 1] : {};
-        const isHeavier = incomingChain && incomingChain.length > state.chain.length;
-        const isSameHeightBetterTip = incomingChain &&
-          incomingChain.length === state.chain.length &&
-          incomingChain.length > 1 &&
-          String(incomingTip.hash || "").toLowerCase() !== String(localTip.hash || "").toLowerCase() &&
-          String(incomingTip.hash || "").toLowerCase() < String(localTip.hash || "").toLowerCase();
-        if (isHeavier || isSameHeightBetterTip) {
-          const tipHash = String((incomingChain[incomingChain.length - 1] || {}).hash || "").toLowerCase();
-          if (tipHash && seenBlockHashes.has(tipHash) && incomingChain.length === state.chain.length + 1) {
-            return;
+        let incomingChain = null;
+        const payload = msg.payload;
+        if (Array.isArray(payload.chain)) {
+          if (Number.isInteger(Number(payload.baseHeight)) && payload.baseHeight >= 0 && payload.baseHash) {
+            const baseHeight = Number(payload.baseHeight);
+            const localBase = state.chain[baseHeight];
+            if (localBase && String(localBase.hash).toLowerCase() === String(payload.baseHash).toLowerCase()) {
+              incomingChain = state.chain.slice(0, baseHeight + 1).concat(payload.chain);
+            }
+          } else {
+            incomingChain = payload.chain;
           }
+        } else if (payload.block) {
+          const localTip = state.chain[state.chain.length - 1] || {};
+          if (Number(payload.block.index) === Number(localTip.index) + 1 && payload.block.prevHash === localTip.hash) {
+            incomingChain = state.chain.concat([payload.block]);
+          } else {
+            // A block extending a different tip needs a fresh chain comparison.
+            broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1), tipHash: localTip.hash || "" });
+          }
+        }
+
+        if (incomingChain && incomingChain.length > 0 && isCandidateChainPreferred(incomingChain, state.chain)) {
           const check = await verifyChainIntegrityStrict(incomingChain);
-          if (check.valid) {
+          if (check.valid && isCandidateChainPreferred(incomingChain, state.chain)) {
+            const oldHeight = state.chain.length - 1;
             state.chain = incomingChain;
+            const tipHash = String((incomingChain[incomingChain.length - 1] || {}).hash || "").toLowerCase();
             if (tipHash) seenBlockHashes.add(tipHash);
             pruneMempoolAgainstChain();
-            if (state.isBusyMining) {
-              abortActivePowWorkerForRace("PEER_TIP_" + (incomingChain.length - 1));
-            }
-            pushPowLog(`Global P2P tip updated to #${state.chain.length - 1}`);
+            if (state.isBusyMining) abortActivePowWorkerForRace("PEER_TIP_" + (incomingChain.length - 1));
+            pushPowLog(`P2P cumulative-work chain adopted at #${state.chain.length - 1} (from #${oldHeight}).`);
             await saveToStorage();
             renderDashboard();
             renderMiniLogBox();
+            if (oldHeight >= 0 && oldHeight < state.chain.length - 1) {
+              broadcastChainSegments(state.chain, oldHeight);
+            } else if (state.chain.length <= 400) {
+              broadcastSyncMessage("chain_synced", { chain: state.chain });
+            }
           }
         }
-      } else if (msg.type === "chain_request" && state.chain.length > 1) {
-        const reqH = Number(msg.payload && msg.payload.height) || 0;
-        if (state.chain.length - 1 > reqH) {
-          const pkt = {
-            type: "chain_synced",
-            senderSessionId: instanceSessionId,
-            pktId: `${instanceSessionId}_tip_${state.chain.length}_${Date.now()}`,
-            ts: Math.floor(Date.now() / 1000),
-            payload: { chain: state.chain }
-          };
-          if (syncChannel) {
-            try { syncChannel.postMessage(pkt); } catch (_) {}
-          }
-          if (fromGlobalMesh || globalMeshConnected) {
-            publishPacketToGlobalMesh(pkt);
-          }
+      } else if (msg.type === "chain_request") {
+        const reqH = Math.max(0, Number(msg.payload && msg.payload.height) || 0);
+        const reqHash = String(msg.payload && msg.payload.tipHash || "").toLowerCase();
+        const localAtHeight = state.chain[reqH];
+        if (localAtHeight && (!reqHash || String(localAtHeight.hash).toLowerCase() === reqHash) && state.chain.length - 1 > reqH) {
+          // Chunk long catch-up streams to stay below the public MQTT payload cap.
+          broadcastChainSegments(state.chain, reqH);
+        } else if (state.chain.length > 1 && state.chain.length <= 400) {
+          // Divergent short chains need a complete candidate so each node can verify it.
+          broadcastSyncMessage("chain_synced", { chain: state.chain });
         }
       }
     }
@@ -3148,7 +3188,7 @@
 
     async function pushTxToRemoteNode(txPayload) {
       const peerUrls = getCandidateNodeUrls();
-      if (state.uptimeSeconds % 60 !== 0 && state.uptimeSeconds > 0) return;
+      if (!txPayload || !txPayload.txId || !peerUrls.length) return { ok: true, p2pMesh: true };
       for (const baseUrl of peerUrls) {
         try {
           let res = await fetchWithTimeout(`${baseUrl}/api/tx`, {
@@ -3234,7 +3274,8 @@
 
       remoteNodeStats.connected = true;
       updateMeshBadge();
-      broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
+      const localTipForRequest = state.chain[state.chain.length - 1] || {};
+      broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1), tipHash: localTipForRequest.hash || "" });
 
       const peerUrls = getCandidateNodeUrls();
       let chainUpdated = false;
@@ -3263,11 +3304,18 @@
 
           if (remoteChain && remoteChain.length > 0) {
             const remoteCheck = await verifyChainIntegrityStrict(remoteChain);
-            if (remoteCheck.valid && remoteChain.length > state.chain.length) {
+            if (remoteCheck.valid && isCandidateChainPreferred(remoteChain, state.chain)) {
+              const previousChain = state.chain;
               state.chain = remoteChain;
               chainUpdated = true;
-              broadcastSyncMessage("chain_synced", { chain: state.chain });
-            } else if (state.chain.length > remoteChain.length) {
+              const commonHeight = Math.min(previousChain.length, remoteChain.length) - 1;
+              const commonPrefix = commonHeight >= 0 && previousChain.slice(0, commonHeight + 1).every((b, i) => b.hash === remoteChain[i].hash);
+              if (commonPrefix) {
+                broadcastChainSegments(remoteChain, commonHeight);
+              } else if (remoteChain.length <= 400) {
+                broadcastSyncMessage("chain_synced", { chain: remoteChain });
+              }
+            } else if (isCandidateChainPreferred(state.chain, remoteChain)) {
               if (state.chain.length - remoteChain.length === 1) {
                 await pushBlockToRemoteNode(state.chain[state.chain.length - 1]);
               } else {
@@ -3279,9 +3327,7 @@
           const incomingMempool = safeData.mempool;
           for (const tx of incomingMempool) {
             if (tx && tx.txId && !state.mempool.some((m) => String(m.txId) === String(tx.txId))) {
-              if (await verifyTransactionSignature(tx)) {
-                state.mempool.push(tx);
-              }
+              try { await acceptMempoolTxWithRbfAndAntiDoubleSpend(tx); } catch (_) {}
             }
           }
         } catch (_) {}
@@ -3296,15 +3342,6 @@
         setToast(msg, false);
       }
 
-      if (chainUpdated) {
-        publishPacketToGlobalMesh({
-          type: "chain_synced",
-          senderSessionId: instanceSessionId,
-          pktId: `${instanceSessionId}_tip_${state.chain.length}_${Date.now()}`,
-          ts: Math.floor(Date.now() / 1000),
-          payload: { chain: state.chain, nodeId: getPhoneNodeId() }
-        });
-      }
       if (!state.isBusyMining && !state.isAutoMining) {
         renderDashboard();
         renderMiniLogBox();
@@ -3329,6 +3366,19 @@
         } catch (_) {}
       }
       publishPacketToGlobalMesh(packet);
+    }
+
+    function broadcastChainSegments(chainArr, baseHeight) {
+      if (!Array.isArray(chainArr) || !Number.isInteger(baseHeight) || baseHeight < 0 || !chainArr[baseHeight]) return;
+      const chunkSize = 300;
+      for (let start = baseHeight + 1; start < chainArr.length; start += chunkSize) {
+        const chunkBaseHeight = start - 1;
+        broadcastSyncMessage("chain_synced", {
+          baseHeight: chunkBaseHeight,
+          baseHash: chainArr[chunkBaseHeight].hash,
+          chain: chainArr.slice(start, Math.min(chainArr.length, start + chunkSize))
+        });
+      }
     }
 
     function emitMinerHeartbeat() {
@@ -4117,6 +4167,100 @@
     // === PIN & FINGERPRINT SECURITY GATE ===
     const AUTH_PIN_STORAGE_KEY = "bit_p2p_auth_pin_v1";
     const AUTH_FINGERPRINT_STORAGE_KEY = "bit_p2p_auth_fp_v1";
+    const SECURE_VAULT_STORAGE_KEY = "bit_p2p_secure_vault_v1";
+    const SECURE_VAULT_ITERATIONS = 310000;
+    let secureVaultUnlocked = false;
+    let activeVaultPin = "";
+    let activeVaultCryptoKey = null;
+    let activeVaultSaltHex = "";
+    let pendingLegacyVaultPayload = null;
+
+    function walletSecretRecord(walletObj) {
+      if (!walletObj || !walletObj.address) return null;
+      return {
+        address: String(walletObj.address),
+        phrase: String(walletObj.phrase || ""),
+        privKeyHex: String(walletObj.privKeyHex || ""),
+        pubKeyHex: String(walletObj.pubKeyHex || ""),
+        authType: String(walletObj.authType || "passphrase_12")
+      };
+    }
+
+    function buildPrivateVaultPayload() {
+      const vault = {};
+      for (const [key, value] of Object.entries(state.walletsVault || {})) {
+        const rec = walletSecretRecord(value);
+        if (rec) vault[key] = rec;
+      }
+      const active = walletSecretRecord(state.wallet);
+      return JSON.stringify({ version: 1, activeWallet: active, walletsVault: vault });
+    }
+
+    function stripWalletSecrets(walletObj) {
+      if (!walletObj || typeof walletObj !== "object") return walletObj;
+      const out = Object.assign({}, walletObj);
+      delete out.phrase;
+      delete out.privKeyHex;
+      return out;
+    }
+
+    function applyPrivateVaultPayload(payloadText) {
+      const payload = JSON.parse(payloadText);
+      if (!payload || payload.version !== 1) throw new Error("Format vault tidak didukung");
+      const secretMap = payload.walletsVault && typeof payload.walletsVault === "object" ? payload.walletsVault : {};
+      for (const [key, secret] of Object.entries(secretMap)) {
+        if (!secret || !secret.address) continue;
+        const current = state.walletsVault[key] || {};
+        state.walletsVault[key] = Object.assign({}, current, secret);
+      }
+      if (payload.activeWallet && payload.activeWallet.address) {
+        const current = state.wallet && state.wallet.address === payload.activeWallet.address ? state.wallet : {};
+        state.wallet = Object.assign({}, current, payload.activeWallet);
+      } else if (state.wallet && state.wallet.address) {
+        const key = String(state.wallet.address).toLowerCase();
+        if (secretMap[key]) state.wallet = Object.assign({}, state.wallet, secretMap[key]);
+      }
+      secureVaultUnlocked = true;
+    }
+
+    async function encryptPrivateVaultWithPin(pin) {
+      if (!crypto.subtle || !window.isSecureContext) throw new Error("Enkripsi vault memerlukan HTTPS atau localhost dan Web Crypto");
+      const salt = new Uint8Array(16); const iv = new Uint8Array(12);
+      crypto.getRandomValues(salt); crypto.getRandomValues(iv);
+      const material = await crypto.subtle.importKey("raw", encoder.encode(String(pin)), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: SECURE_VAULT_ITERATIONS, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      activeVaultPin = String(pin); activeVaultCryptoKey = key; activeVaultSaltHex = toHex(salt);
+      const plain = pendingLegacyVaultPayload || buildPrivateVaultPayload();
+      const aad = encoder.encode("BIT-MINER-PRIVATE-VAULT-V1");
+      const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, encoder.encode(plain));
+      const envelope = JSON.stringify({ version: 1, kdf: "PBKDF2-SHA256", iterations: SECURE_VAULT_ITERATIONS, alg: "AES-256-GCM", saltHex: toHex(salt), ivHex: toHex(iv), ctHex: toHex(new Uint8Array(cipher)) });
+      localStorage.setItem(SECURE_VAULT_STORAGE_KEY, envelope);
+      const check = localStorage.getItem(SECURE_VAULT_STORAGE_KEY);
+      if (check !== envelope) throw new Error("Verifikasi penyimpanan vault gagal");
+      if (pendingLegacyVaultPayload) applyPrivateVaultPayload(pendingLegacyVaultPayload);
+      pendingLegacyVaultPayload = null;
+      secureVaultUnlocked = true;
+      // Remove legacy plaintext snapshots only after encrypted vault is durably written.
+      try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(ENC_STORAGE_KEY); } catch (_) {}
+      try { await writeToIndexedDb(buildStorageSnapshot(false)); } catch (_) {}
+    }
+
+    async function unlockPrivateVaultWithPin(pin) {
+      const raw = localStorage.getItem(SECURE_VAULT_STORAGE_KEY);
+      if (!raw) {
+        await encryptPrivateVaultWithPin(pin);
+        return true;
+      }
+      if (!crypto.subtle || !window.isSecureContext) throw new Error("Buka vault memerlukan HTTPS atau localhost");
+      const env = JSON.parse(raw);
+      if (!env || env.version !== 1 || env.alg !== "AES-256-GCM" || env.iterations !== SECURE_VAULT_ITERATIONS) throw new Error("Format vault tidak valid");
+      const material = await crypto.subtle.importKey("raw", encoder.encode(String(pin)), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: fromHex(env.saltHex), iterations: env.iterations, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromHex(env.ivHex), additionalData: encoder.encode("BIT-MINER-PRIVATE-VAULT-V1") }, key, fromHex(env.ctHex));
+      applyPrivateVaultPayload(decoder.decode(plain));
+      activeVaultPin = String(pin); activeVaultCryptoKey = key; activeVaultSaltHex = env.saltHex;
+      return true;
+    }
 
     let authSessionState = {
       targetSubView: "welcome",
@@ -4243,7 +4387,7 @@
                 credIdHex: toHex(new Uint8Array(created.rawId)),
                 createdAt: Date.now()
               });
-              completeSecurityGateUnlock(t.authFingerprintOk);
+              completeSecurityGateUnlock("Fingerprint berhasil. PIN tetap diperlukan untuk membuka kunci wallet.");
               return;
             }
           }
@@ -4262,8 +4406,8 @@
       const pinVal = String(pinInp ? pinInp.value : "").replace(/[^0-9]/g, "");
       const pinConfirmVal = String(pinConfirmInp ? pinConfirmInp.value : "").replace(/[^0-9]/g, "");
 
-      if (!/^\d{6,}$/.test(pinVal)) {
-        setAuthFeedback("PIN harus berupa angka minimal 6 digit.", true);
+      if (!/^\d{8,32}$/.test(pinVal)) {
+        setAuthFeedback("PIN harus berupa angka minimal 8 digit (maksimal 32).", true);
         return;
       }
 
@@ -4276,7 +4420,7 @@
           return;
         }
       } else {
-        if (pinConfirmVal.length < 6) {
+        if (!/^\d{8,32}$/.test(pinConfirmVal)) {
           setAuthFeedback(t.errAuthPinMin, true);
           return;
         }
@@ -4285,6 +4429,12 @@
           return;
         }
         savePinHash(pinHash);
+      }
+      try {
+        await unlockPrivateVaultWithPin(pinVal);
+      } catch (err) {
+        setAuthFeedback("PIN benar, tetapi vault tidak dapat dibuka: " + (err && err.message ? err.message : "data vault gagal diverifikasi"), true);
+        return;
       }
 
       completeSecurityGateUnlock(t.authGateUnlocked);
@@ -4576,7 +4726,7 @@
               recordHashrateSample(finalRate);
               state.chain.push(candidate);
               pruneMempoolAgainstChain();
-              broadcastSyncMessage("block_mined", { block: candidate, chain: state.chain });
+              broadcastSyncMessage("block_mined", { block: candidate });
               pushBlockToRemoteNode(candidate).catch(() => {});
               await saveToStorage();
               pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${difficultyVal} • activeMiners=${minersCount} • nonce=${nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
@@ -4662,8 +4812,6 @@
           if (!v) continue;
           slimVault[k] = {
             address: v.address,
-            phrase: v.phrase || "",
-            privKeyHex: v.privKeyHex || "",
             pubKeyHex: v.pubKeyHex || "",
             authType: v.authType || "passphrase_12",
             hashrate: 0,
@@ -4682,7 +4830,7 @@
         version: 4,
         lang: SUPPORTED_LANGS.includes(state.lang) ? state.lang : "en",
         nodeUrl: getActiveNodeUrl(),
-        wallet: state.wallet,
+        wallet: stripWalletSecrets(state.wallet),
         walletsVault: slimVault,
         chain: chainToSave,
         mempool: Array.isArray(state.mempool) ? state.mempool.slice() : [],
@@ -4725,26 +4873,19 @@
       try {
         try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
         const payload = buildStorageSnapshot(false);
-        const encrypted = await encryptJsonPayload(payload);
-        const idbPayload = encrypted || payload;
-        const idbSaved = await writeToIndexedDb(idbPayload);
-
-        if (encrypted) {
-          safeSetItemQuotaAware(ENC_STORAGE_KEY, encrypted);
+        // Public chain/state data may be persisted plainly; private wallet material never is.
+        await writeToIndexedDb(payload);
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        if (secureVaultUnlocked && activeVaultCryptoKey && activeVaultSaltHex) {
+          const iv = new Uint8Array(12); crypto.getRandomValues(iv);
+          const plain = encoder.encode(buildPrivateVaultPayload());
+          const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder.encode("BIT-MINER-PRIVATE-VAULT-V1") }, activeVaultCryptoKey, plain);
+          const envelope = JSON.stringify({ version: 1, kdf: "PBKDF2-SHA256", iterations: SECURE_VAULT_ITERATIONS, alg: "AES-256-GCM", saltHex: activeVaultSaltHex, ivHex: toHex(iv), ctHex: toHex(new Uint8Array(cipher)) });
+          localStorage.setItem(SECURE_VAULT_STORAGE_KEY, envelope);
+          try { localStorage.removeItem(ENC_STORAGE_KEY); } catch (_) {}
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
         }
-        safeSetItemQuotaAware(STORAGE_KEY, payload);
-        if (!idbSaved && !encrypted) {
-          safeSetItemQuotaAware(STORAGE_KEY, payload);
-        }
-      } catch (_) {
-        try {
-          const fallbackPayload = buildStorageSnapshot(true);
-          const idbOk = await writeToIndexedDb(fallbackPayload);
-          if (!idbOk) {
-            safeSetItemQuotaAware(STORAGE_KEY, fallbackPayload);
-          }
-        } catch (__) {}
-      }
+      } catch (_) {}
     }
 
     async function saveToStorage() {
@@ -4769,7 +4910,8 @@
           indexedDB.deleteDatabase("BitDecentralizedNodeIDB_V2");
         }
       } catch (_) {}
-      await writeToIndexedDb(null);
+      // Preserve the current V4 IndexedDB snapshot: it may contain the newest chain
+      // and wallet state. Legacy cleanup must never erase the active database.
       try { localStorage.setItem(GENESIS_EPOCH_KEY, "1"); } catch (_) {}
       return true;
     }
@@ -4888,10 +5030,20 @@
       }
 
       if (bestNorm) {
+        const legacySecrets = { version: 1, activeWallet: walletSecretRecord(bestNorm.wallet), walletsVault: {} };
+        for (const [key, value] of Object.entries(bestNorm.walletsVault || {})) {
+          const rec = walletSecretRecord(value); if (rec) legacySecrets.walletsVault[key] = rec;
+        }
+        if ((legacySecrets.activeWallet && (legacySecrets.activeWallet.phrase || legacySecrets.activeWallet.privKeyHex)) || Object.values(legacySecrets.walletsVault).some(v => v.phrase || v.privKeyHex)) {
+          pendingLegacyVaultPayload = JSON.stringify(legacySecrets);
+        }
         state.lang = SUPPORTED_LANGS.includes(bestNorm.lang) ? bestNorm.lang : "en";
         if (bestNorm.nodeUrl) state.nodeUrl = bestNorm.nodeUrl;
-        if (bestNorm.wallet) state.wallet = bestNorm.wallet;
-        if (bestNorm.walletsVault) state.walletsVault = bestNorm.walletsVault;
+        if (bestNorm.wallet) state.wallet = stripWalletSecrets(bestNorm.wallet);
+        if (bestNorm.walletsVault) {
+          state.walletsVault = {};
+          for (const [key, value] of Object.entries(bestNorm.walletsVault)) state.walletsVault[key] = stripWalletSecrets(value);
+        }
         state.chain = bestNorm.chain && bestNorm.chain.length > 0 ? bestNorm.chain : [genesis];
         state.mempool = Array.isArray(bestNorm.mempool) ? bestNorm.mempool : [];
         pruneMempoolAgainstChain();
@@ -5356,7 +5508,7 @@
             state.chain.push(candidate);
             if (candidate.hash) seenBlockHashes.add(String(candidate.hash).toLowerCase());
             pruneMempoolAgainstChain();
-            broadcastSyncMessage("block_mined", { block: candidate, chain: state.chain });
+            broadcastSyncMessage("block_mined", { block: candidate });
             pushBlockToRemoteNode(candidate).catch(() => {});
             await saveToStorage();
             pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${dynamicDiff} • activeMiners=${activeMiners} • nonce=${candidate.nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
@@ -6117,7 +6269,8 @@
         if (peers.length > 0) {
           syncWithRemoteNode(false);
         } else if (globalMeshConnected && state.chain.length > 1) {
-          broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1) });
+          const localTipForRequest = state.chain[state.chain.length - 1] || {};
+      broadcastSyncMessage("chain_request", { height: Math.max(0, state.chain.length - 1), tipHash: localTipForRequest.hash || "" });
         }
       }, 25000);
     }
@@ -6125,7 +6278,7 @@
     if (syncChannel) {
       syncChannel.onmessage = (ev) => {
         const msg = ev && ev.data;
-        processIncomingMeshPacket(msg, false).catch(() => {});
+        enqueueIncomingMeshPacket(msg, false);
       };
     }
 
@@ -6290,8 +6443,8 @@
       if (confirmWrap) confirmWrap.classList.toggle("hidden", hasPin);
       if (desc) {
         desc.textContent = hasPin
-          ? "Masukkan PIN angka (min. 6 digit) atau gunakan Fingerprint untuk membuka."
-          : "Buat PIN angka baru (min. 6 digit) atau gunakan Fingerprint untuk mengunci aplikasi.";
+          ? "Masukkan PIN angka (min. 8 digit) atau gunakan Fingerprint untuk membuka."
+          : "Buat PIN angka baru (min. 8 digit) atau gunakan Fingerprint untuk mengunci aplikasi.";
       }
       if (submitBtn) submitBtn.textContent = hasPin ? "Buka Aplikasi" : "Simpan PIN & Buka";
     }
@@ -6321,8 +6474,8 @@
       const pin = String(pinInp ? pinInp.value : "").replace(/[^0-9]/g, "");
       const conf = String(confInp ? confInp.value : "").replace(/[^0-9]/g, "");
 
-      if (!/^\d{6,}$/.test(pin)) {
-        if (fb) fb.textContent = "PIN harus berupa angka minimal 6 digit.";
+      if (!/^\d{8,32}$/.test(pin)) {
+        if (fb) fb.textContent = "PIN harus berupa angka minimal 8 digit (maksimal 32).";
         return;
       }
       const pinHash = await pbkdf2Hex(pin, "BIT_AUTH_PIN_LOCAL_V1", 100000, 32);
@@ -6334,11 +6487,17 @@
           return;
         }
       } else {
-        if (!/^\d{6,}$/.test(conf) || pin !== conf) {
-          if (fb) fb.textContent = "Konfirmasi PIN angka harus sama (min. 6 digit).";
+        if (!/^\d{8,32}$/.test(conf) || pin !== conf) {
+          if (fb) fb.textContent = "Konfirmasi PIN angka harus sama (min. 8 digit).";
           return;
         }
         savePinHash(pinHash);
+      }
+      try {
+        await unlockPrivateVaultWithPin(pin);
+      } catch (err) {
+        if (fb) fb.textContent = "PIN benar, tetapi vault gagal dibuka: " + (err && err.message ? err.message : "verifikasi gagal");
+        return;
       }
       authSessionState.unlocked = true;
       hideAppLockOverlay();
@@ -6349,6 +6508,9 @@
       await unlockWithFingerprintGate();
       if (authSessionState.unlocked) {
         hideAppLockOverlay();
+        if (!secureVaultUnlocked && fb) {
+          fb.textContent = "Tampilan aplikasi terbuka. Masukkan PIN untuk membuka kunci wallet sebelum mengirim transaksi atau menampilkan rahasia.";
+        }
       } else if (fb && !fb.textContent) {
         fb.textContent = "Fingerprint gagal/dibatalkan. Gunakan PIN angka.";
       }
